@@ -8,6 +8,8 @@
 // 5. Requirement Capture
 // 6. Final Thank You Confirmation
 
+import fs from 'fs';
+import path from 'path';
 import { SalesCloudConnector } from '@/lib/connectors/salesCloudConnector';
 import { emitRealtimeMessage } from '@/lib/realtime';
 import { getSalesCloudAccessToken } from '@/lib/salesCloudAuth';
@@ -21,13 +23,110 @@ export type LeadFlowStep =
   | 'STEP_REQUIREMENT'
   | 'COMPLETED';
 
+export type ServiceKey = 'salesforce' | 'zoho' | 'marketing' | 'webapp' | 'other';
+
 interface SalesforceLeadState {
   id: string;
   firstName?: string;
   lastName?: string;
   company?: string;
   step?: LeadFlowStep;
+  serviceKey?: ServiceKey;
   description?: string;
+}
+
+interface ServiceRichConfig {
+  key: ServiceKey;
+  label: string;
+  bannerFile: string;
+  publicUrl: string;
+  headline: string;
+  summary: string;
+  linkBlock: string;
+}
+
+const APP_PUBLIC_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL && process.env.NEXT_PUBLIC_APP_URL.startsWith('https://'))
+  ? process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '')
+  : 'https://whatzupp.com';
+
+const SERVICE_CONFIGS: Record<ServiceKey, ServiceRichConfig> = {
+  salesforce: {
+    key: 'salesforce',
+    label: 'Salesforce Services',
+    bannerFile: 'salesforce.jpg',
+    publicUrl: `${APP_PUBLIC_ORIGIN}/service-banners/salesforce.jpg`,
+    headline: '*Pentacloud Consulting — Salesforce Solutions*',
+    summary:
+      'Our certified Salesforce team helps streamline Sales, Service & Marketing Cloud with CRM implementation, custom automation, and seamless integrations.',
+    linkBlock:
+      'While our agent contacts you, explore more details about our Salesforce services here:\n👉 https://pentacloud.me/services/salesforce',
+  },
+  zoho: {
+    key: 'zoho',
+    label: 'Zoho Solutions',
+    bannerFile: 'zoho.jpg',
+    publicUrl: `${APP_PUBLIC_ORIGIN}/service-banners/zoho.jpg`,
+    headline: '*Pentacloud Consulting — Zoho Solutions*',
+    summary:
+      'Our Zoho specialists deliver end-to-end Zoho CRM, Zoho Creator, and Zoho One implementations tailored to automate your workflows and accelerate growth.',
+    linkBlock:
+      'While our agent contacts you, explore more details about our Zoho solutions here:\n👉 https://pentacloud.me/services/zoho',
+  },
+  marketing: {
+    key: 'marketing',
+    label: 'Digital Marketing',
+    bannerFile: 'digital-marketing.jpg',
+    publicUrl: `${APP_PUBLIC_ORIGIN}/service-banners/digital-marketing.jpg`,
+    headline: '*Pentacloud Consulting — Digital Marketing*',
+    summary:
+      'Our growth marketing team drives high-converting Meta & Google Ads campaigns, SEO, and targeted lead generation strategies built for measurable ROI.',
+    linkBlock:
+      'While our agent contacts you, explore more details about our Digital Marketing services here:\n👉 https://pentacloud.me/services/digital-marketing',
+  },
+  webapp: {
+    key: 'webapp',
+    label: 'Website / App Development',
+    bannerFile: 'web-app.jpg',
+    publicUrl: `${APP_PUBLIC_ORIGIN}/service-banners/web-app.jpg`,
+    headline: '*Pentacloud Consulting — Web & App Development*',
+    summary:
+      'Our engineering team designs and builds fast, scalable custom websites and mobile applications tailored to your business goals.',
+    linkBlock:
+      'While our agent contacts you, explore more details about our Web & App Development services here:\n👉 Web Development: https://pentacloud.me/services/web\n👉 App Development: https://pentacloud.me/services/app',
+  },
+  other: {
+    key: 'other',
+    label: 'Other IT Services',
+    bannerFile: 'other-it.jpg',
+    publicUrl: `${APP_PUBLIC_ORIGIN}/service-banners/other-it.jpg`,
+    headline: '*Pentacloud Consulting — IT & Cloud Solutions*',
+    summary:
+      'We help businesses scale with Salesforce, Zoho, custom software, cloud integrations, and end-to-end technology consulting.',
+    linkBlock:
+      'While our agent contacts you, explore more details about Pentacloud services here:\n👉 https://pentacloud.me/',
+  },
+};
+
+// In-memory cache of Meta Media IDs for service banner images (avoids re-uploading on every send)
+const bannerMediaIdCache = new Map<string, { id: string; expiresAt: number }>();
+
+function resolveServiceKey(raw?: string, replyId?: string): ServiceKey {
+  if (replyId === 'srv_salesforce') return 'salesforce';
+  if (replyId === 'srv_zoho') return 'zoho';
+  if (replyId === 'srv_marketing') return 'marketing';
+  if (replyId === 'srv_webapp') return 'webapp';
+  if (replyId === 'srv_other') return 'other';
+
+  const s = (raw || '').toLowerCase();
+  if (s.includes('salesforce') || /\bsf\b/.test(s)) return 'salesforce';
+  if (s.includes('zoho')) return 'zoho';
+  if (s.includes('marketing') || s.includes('seo') || s.includes('ads')) return 'marketing';
+  if (s.includes('web') || s.includes('app')) return 'webapp';
+  return 'other';
+}
+
+function buildLeadLabels(step: LeadFlowStep, serviceKey?: ServiceKey): string {
+  return serviceKey ? `LEAD_FLOW:${step}|SRV:${serviceKey}` : `LEAD_FLOW:${step}`;
 }
 
 /**
@@ -55,12 +154,24 @@ async function getLeadFromSalesforce(phone: string): Promise<SalesforceLeadState
       else if (labels.includes('LEAD_FLOW:STEP_REQUIREMENT')) step = 'STEP_REQUIREMENT';
       else if (labels.includes('LEAD_FLOW:COMPLETED')) step = 'COMPLETED';
 
+      let serviceKey: ServiceKey | undefined = undefined;
+      const srvTagMatch = labels.match(/\|SRV:(salesforce|zoho|marketing|webapp|other)/i);
+      if (srvTagMatch) {
+        serviceKey = srvTagMatch[1].toLowerCase() as ServiceKey;
+      } else {
+        const descMatch = (r.Description || '').match(/Selected Service:\s*([^\n]+)/i);
+        if (descMatch) {
+          serviceKey = resolveServiceKey(descMatch[1]);
+        }
+      }
+
       return {
         id: r.Id,
         firstName: r.FirstName,
         lastName: r.LastName,
         company: r.Company && r.Company !== '[Pending]' ? r.Company : undefined,
         step,
+        serviceKey,
         description: r.Description,
       };
     }
@@ -145,6 +256,57 @@ async function updateSalesforceLead(leadId: string, fields: Record<string, any>)
 }
 
 /**
+ * Uploads a local service banner image to Meta Media API (cached in memory for 12h).
+ * Falls back cleanly to null so the caller can use the public HTTPS URL instead.
+ */
+async function uploadBannerToMeta(bannerFile: string, token: string, phoneId: string): Promise<string | null> {
+  const cached = bannerMediaIdCache.get(bannerFile);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.id;
+  }
+
+  try {
+    const filePath = path.join(/*turbopackIgnore: true*/ process.cwd(), 'public', 'service-banners', bannerFile);
+    if (!fs.existsSync(filePath)) {
+      console.warn(`[leadFlowService] Banner file not found on disk: ${filePath}`);
+      return null;
+    }
+
+    const fileBuffer = fs.readFileSync(filePath);
+    const formData = new FormData();
+    formData.append('messaging_product', 'whatsapp');
+    const blob = new Blob([new Uint8Array(fileBuffer)], { type: 'image/jpeg' });
+    formData.append('file', blob, bannerFile);
+    formData.append('type', 'image/jpeg');
+
+    const res = await fetch(`https://graph.facebook.com/v22.0/${phoneId}/media`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data.id) {
+        bannerMediaIdCache.set(bannerFile, {
+          id: data.id,
+          expiresAt: Date.now() + 12 * 60 * 60 * 1000,
+        });
+        console.log(`[leadFlowService] Uploaded banner "${bannerFile}" to Meta Media API (${data.id})`);
+        return data.id;
+      }
+    } else {
+      const errText = await res.text().catch(() => '');
+      console.warn(`[leadFlowService] Meta media upload failed for "${bannerFile}" (${res.status}): ${errText}`);
+    }
+  } catch (err) {
+    console.warn(`[leadFlowService] Error uploading banner "${bannerFile}":`, err);
+  }
+
+  return null;
+}
+
+/**
  * Sends a raw Meta WhatsApp Graph API payload and logs it to Salesforce
  */
 async function sendWhatsAppAndLogToSalesforce(params: {
@@ -152,13 +314,17 @@ async function sendWhatsAppAndLogToSalesforce(params: {
   payload: any;
   displayText: string;
   leadId?: string;
+  fallbackTextPayload?: any;
+  mediaType?: string;
+  metaMediaId?: string;
 }): Promise<{ success: boolean; messageId: string }> {
-  const { to, payload, displayText, leadId } = params;
+  const { to, payload, displayText, leadId, fallbackTextPayload } = params;
   const cleanPhone = normalizePhoneNumber(to);
   const token = process.env.WHATSAPP_ACCESS_TOKEN || process.env.NEXT_PUBLIC_WHATSAPP_ACCESS_TOKEN || '';
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.NEXT_PUBLIC_WHATSAPP_PHONE_NUMBER_ID || '';
 
   let messageId = `wamid.flow.${Date.now()}.${Math.floor(Math.random() * 1000)}`;
+  let sentMediaType = params.mediaType;
 
   if (token && phoneId) {
     try {
@@ -184,6 +350,31 @@ async function sendWhatsAppAndLogToSalesforce(params: {
       } else {
         const errData = await response.json().catch(() => ({}));
         console.error('[leadFlowService] Meta API error:', JSON.stringify(errData));
+
+        // Automatic fallback to rich text + link preview if image send failed
+        if (fallbackTextPayload) {
+          console.log('[leadFlowService] Retrying Step 6 with text fallback payload...');
+          fallbackTextPayload.messaging_product = 'whatsapp';
+          fallbackTextPayload.recipient_type = 'individual';
+          fallbackTextPayload.to = cleanPhone.replace(/\D/g, '');
+
+          const fbRes = await fetch(`https://graph.facebook.com/v22.0/${phoneId}/messages`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(fallbackTextPayload),
+          });
+          if (fbRes.ok) {
+            const fbData = await fbRes.json();
+            if (fbData.messages?.[0]?.id) {
+              messageId = fbData.messages[0].id;
+              sentMediaType = undefined;
+              console.log(`[leadFlowService] Fallback text message sent (${messageId})`);
+            }
+          }
+        }
       }
     } catch (sendErr) {
       console.error('[leadFlowService] Network error sending to Meta:', sendErr);
@@ -201,6 +392,8 @@ async function sendWhatsAppAndLogToSalesforce(params: {
       content: displayText,
       leadId,
       status: 'SENT',
+      mediaType: sentMediaType,
+      metaMediaId: sentMediaType ? params.metaMediaId : undefined,
     });
   } catch (sfErr) {
     console.warn('[leadFlowService] Failed to save outbound message to Salesforce:', sfErr);
@@ -215,6 +408,8 @@ async function sendWhatsAppAndLogToSalesforce(params: {
       sender: 'user',
       status: 'DELIVERED',
       recipientId: cleanPhone,
+      mediaType: sentMediaType,
+      mediaId: sentMediaType ? params.metaMediaId : undefined,
     }, 'salescloud-ws-1');
   } catch (sseErr) {
     console.warn('[leadFlowService] SSE emit failed:', sseErr);
@@ -325,13 +520,13 @@ export async function sendStep2Services(phone: string, leadId?: string): Promise
 /**
  * Step 3: Ask Customer Name
  */
-export async function sendStep3AskName(phone: string, leadId?: string): Promise<void> {
+export async function sendStep3AskName(phone: string, leadId?: string, serviceKey?: ServiceKey): Promise<void> {
   const cleanPhone = normalizePhoneNumber(phone);
   const promptText = 'Thank you for sharing that. May I know your name, please?';
 
   if (leadId) {
     await updateSalesforceLead(leadId, {
-      WhatZupp_Labels__c: 'LEAD_FLOW:STEP_NAME',
+      WhatZupp_Labels__c: buildLeadLabels('STEP_NAME', serviceKey),
     });
   }
 
@@ -346,13 +541,13 @@ export async function sendStep3AskName(phone: string, leadId?: string): Promise<
 /**
  * Step 4: Ask Company Name
  */
-export async function sendStep4AskCompany(phone: string, customerName: string, leadId?: string): Promise<void> {
+export async function sendStep4AskCompany(phone: string, customerName: string, leadId?: string, serviceKey?: ServiceKey): Promise<void> {
   const cleanPhone = normalizePhoneNumber(phone);
   const promptText = `Thank you, ${customerName}. 😊\nMay I also know the name of your company or business?`;
 
   if (leadId) {
     await updateSalesforceLead(leadId, {
-      WhatZupp_Labels__c: 'LEAD_FLOW:STEP_COMPANY',
+      WhatZupp_Labels__c: buildLeadLabels('STEP_COMPANY', serviceKey),
     });
   }
 
@@ -367,14 +562,14 @@ export async function sendStep4AskCompany(phone: string, customerName: string, l
 /**
  * Step 5: Ask Requirement
  */
-export async function sendStep5AskRequirement(phone: string, leadId?: string): Promise<void> {
+export async function sendStep5AskRequirement(phone: string, leadId?: string, serviceKey?: ServiceKey): Promise<void> {
   const cleanPhone = normalizePhoneNumber(phone);
   const promptText =
     "Could you briefly tell us what you're looking to achieve or what kind of support you need? This will help us connect you with the right team.";
 
   if (leadId) {
     await updateSalesforceLead(leadId, {
-      WhatZupp_Labels__c: 'LEAD_FLOW:STEP_REQUIREMENT',
+      WhatZupp_Labels__c: buildLeadLabels('STEP_REQUIREMENT', serviceKey),
     });
   }
 
@@ -387,45 +582,61 @@ export async function sendStep5AskRequirement(phone: string, leadId?: string): P
 }
 
 /**
- * Step 6: Send Final Thank You Confirmation with Service-Specific Website Link
+ * Step 6: Send Final Thank You Confirmation with Service Banner Image + Content + Website Link
  */
-export async function sendStep6Confirmation(phone: string, leadId?: string, selectedService?: string): Promise<void> {
+export async function sendStep6Confirmation(
+  phone: string,
+  leadId?: string,
+  selectedService?: string,
+  serviceKeyOverride?: ServiceKey
+): Promise<void> {
   const cleanPhone = normalizePhoneNumber(phone);
-
-  let serviceLinkText = '';
-  const s = (selectedService || '').toLowerCase();
-
-  if (s.includes('salesforce')) {
-    serviceLinkText = '\n\nWhile our agent contacts you, you can have more details about our Salesforce services here:\n👉 https://pentacloud.me/services/salesforce';
-  } else if (s.includes('zoho')) {
-    serviceLinkText = '\n\nWhile our agent contacts you, you can have more details about our Zoho solutions here:\n👉 https://pentacloud.me/services/zoho';
-  } else if (s.includes('marketing')) {
-    serviceLinkText = '\n\nWhile our agent contacts you, you can have more details about our Digital Marketing services here:\n👉 https://pentacloud.me/services/digital-marketing';
-  } else if (s.includes('web') || s.includes('app')) {
-    serviceLinkText = '\n\nWhile our agent contacts you, you can have more details about our Web & App Development services here:\n👉 Web: https://pentacloud.me/services/web\n👉 App: https://pentacloud.me/services/app';
-  } else {
-    serviceLinkText = '\n\nWhile our agent contacts you, you can have more details about Pentacloud services here:\n👉 https://pentacloud.me/';
-  }
+  const key = serviceKeyOverride || resolveServiceKey(selectedService);
+  const cfg = SERVICE_CONFIGS[key] || SERVICE_CONFIGS.other;
 
   const confirmText =
-    "Thank you so much for sharing these details with us. 🙏\n\n" +
-    "We've noted your enquiry, and our team at Pentacloud Consulting will review your requirements and get in touch with you shortly." +
-    serviceLinkText +
-    "\n\nWe appreciate your interest in Pentacloud and look forward to speaking with you!";
+    `${cfg.headline}\n\n` +
+    `Thank you so much for sharing these details with us. 🙏\n` +
+    `${cfg.summary}\n\n` +
+    `${cfg.linkBlock}\n\n` +
+    `We appreciate your interest in Pentacloud and look forward to speaking with you!`;
 
   if (leadId) {
     await updateSalesforceLead(leadId, {
-      WhatZupp_Labels__c: 'LEAD_FLOW:COMPLETED',
+      WhatZupp_Labels__c: buildLeadLabels('COMPLETED', key),
       Status: 'Working - Contacted',
     });
   }
 
-  const payload = {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN || process.env.NEXT_PUBLIC_WHATSAPP_ACCESS_TOKEN || '';
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.NEXT_PUBLIC_WHATSAPP_PHONE_NUMBER_ID || '';
+
+  const uploadedMediaId = (token && phoneId)
+    ? await uploadBannerToMeta(cfg.bannerFile, token, phoneId)
+    : null;
+
+  const imagePayload = {
+    type: 'image',
+    image: {
+      ...(uploadedMediaId ? { id: uploadedMediaId } : { link: cfg.publicUrl }),
+      caption: confirmText.slice(0, 1024),
+    },
+  };
+
+  const fallbackTextPayload = {
     type: 'text',
     text: { preview_url: true, body: confirmText },
   };
 
-  await sendWhatsAppAndLogToSalesforce({ to: cleanPhone, payload, displayText: confirmText, leadId });
+  await sendWhatsAppAndLogToSalesforce({
+    to: cleanPhone,
+    payload: imagePayload,
+    displayText: confirmText,
+    leadId,
+    fallbackTextPayload,
+    mediaType: 'image',
+    metaMediaId: uploadedMediaId || undefined,
+  });
 }
 
 /**
@@ -468,9 +679,18 @@ export async function handleLeadFlowMessage(params: {
   const text = contentText.trim();
   const lowerText = text.toLowerCase();
 
-  // 1. Check if user wants to reset/restart the flow
-  if (lowerText === 'restart' || lowerText === 'reset') {
-    console.log(`[leadFlowService] Restart requested for ${cleanPhone}`);
+  // 1. Check if user wants to start/restart the flow with a standalone greeting or ad referral
+  const isStandaloneGreeting =
+    /^(hi+|hello+|helo+|hey+|start|menu|restart|reset|get\s*started)[!.\s]*$/i.test(lowerText) &&
+    !interactiveReplyId;
+
+  if (
+    isStandaloneGreeting ||
+    lowerText.includes('saw your ad') ||
+    lowerText.includes('welcome to pentacloud') ||
+    !!referralHeadline
+  ) {
+    console.log(`[leadFlowService] Step 1 Welcome triggered for ${cleanPhone} (Trigger: "${text}")`);
     await sendStep1Welcome(cleanPhone, referralHeadline);
     return true;
   }
@@ -480,7 +700,7 @@ export async function handleLeadFlowMessage(params: {
   const currentLeadId = lead?.id || params.leadId;
   const currentStep = lead?.step;
 
-  console.log(`[leadFlowService] Processing for ${cleanPhone}: text="${text}", replyId="${interactiveReplyId}", sfStep="${currentStep}"`);
+  console.log(`[leadFlowService] Processing for ${cleanPhone}: text="${text}", replyId="${interactiveReplyId}", sfStep="${currentStep}", srv="${lead?.serviceKey || ''}"`);
 
   // ─── STEP 1 BRANCH: User clicked or typed "Yes, I'm interested" / "Just exploring" ───
   if (interactiveReplyId === 'btn_yes_interested' || lowerText === "yes, i'm interested" || lowerText === 'yes') {
@@ -499,32 +719,23 @@ export async function handleLeadFlowMessage(params: {
   const isServiceOption =
     interactiveReplyId?.startsWith('srv_') ||
     currentStep === 'STEP_SERVICE' ||
-    (currentStep === 'STEP_INTEREST' && (lowerText.includes('salesforce') || lowerText.includes('zoho') || lowerText.includes('marketing') || lowerText.includes('dev')));
+    (currentStep === 'STEP_INTEREST' && (lowerText.includes('salesforce') || /\bsf\b/.test(lowerText) || lowerText.includes('zoho') || lowerText.includes('marketing') || lowerText.includes('web') || lowerText.includes('app') || lowerText.includes('dev')));
 
   if (isServiceOption) {
-    let selectedService = 'Salesforce Services';
-    if (interactiveReplyId === 'srv_zoho' || lowerText.includes('zoho')) {
-      selectedService = 'Zoho Solutions';
-    } else if (interactiveReplyId === 'srv_marketing' || lowerText.includes('marketing')) {
-      selectedService = 'Digital Marketing';
-    } else if (interactiveReplyId === 'srv_webapp' || lowerText.includes('web') || lowerText.includes('app')) {
-      selectedService = 'Website / App Development';
-    } else if (interactiveReplyId === 'srv_other' || lowerText.includes('other')) {
-      selectedService = 'Other IT Services';
-    } else if (text.length > 0) {
-      selectedService = text.slice(0, 50);
-    }
+    const serviceKey = resolveServiceKey(text, interactiveReplyId);
+    const serviceCfg = SERVICE_CONFIGS[serviceKey];
+    const selectedService = serviceCfg.label;
 
-    console.log(`[leadFlowService] Step 2 -> Step 3: Service selected "${selectedService}" (${cleanPhone})`);
+    console.log(`[leadFlowService] Step 2 -> Step 3: Service selected "${selectedService}" [key=${serviceKey}] (${cleanPhone})`);
 
     if (currentLeadId) {
       await updateSalesforceLead(currentLeadId, {
         Description: `Selected Service: ${selectedService}`,
-        WhatZupp_Labels__c: 'LEAD_FLOW:STEP_NAME',
+        WhatZupp_Labels__c: buildLeadLabels('STEP_NAME', serviceKey),
       });
     }
 
-    await sendStep3AskName(cleanPhone, currentLeadId);
+    await sendStep3AskName(cleanPhone, currentLeadId, serviceKey);
     return true;
   }
 
@@ -541,11 +752,11 @@ export async function handleLeadFlowMessage(params: {
       await updateSalesforceLead(currentLeadId, {
         FirstName: firstName,
         LastName: lastName,
-        WhatZupp_Labels__c: 'LEAD_FLOW:STEP_COMPANY',
+        WhatZupp_Labels__c: buildLeadLabels('STEP_COMPANY', lead?.serviceKey),
       });
     }
 
-    await sendStep4AskCompany(cleanPhone, firstName, currentLeadId);
+    await sendStep4AskCompany(cleanPhone, firstName, currentLeadId, lead?.serviceKey);
     return true;
   }
 
@@ -558,11 +769,11 @@ export async function handleLeadFlowMessage(params: {
     if (currentLeadId) {
       await updateSalesforceLead(currentLeadId, {
         Company: company,
-        WhatZupp_Labels__c: 'LEAD_FLOW:STEP_REQUIREMENT',
+        WhatZupp_Labels__c: buildLeadLabels('STEP_REQUIREMENT', lead?.serviceKey),
       });
     }
 
-    await sendStep5AskRequirement(cleanPhone, currentLeadId);
+    await sendStep5AskRequirement(cleanPhone, currentLeadId, lead?.serviceKey);
     return true;
   }
 
@@ -583,22 +794,16 @@ export async function handleLeadFlowMessage(params: {
       await updateSalesforceLead(currentLeadId, {
         Description: `${existingDesc}Requirement: ${requirement}\nCaptured via Pentacloud Interactive WhatsApp Flow.`,
         Status: 'Working - Contacted',
-        WhatZupp_Labels__c: 'LEAD_FLOW:COMPLETED',
+        WhatZupp_Labels__c: buildLeadLabels('COMPLETED', lead?.serviceKey),
       });
     }
 
-    await sendStep6Confirmation(cleanPhone, currentLeadId, selectedService);
+    await sendStep6Confirmation(cleanPhone, currentLeadId, selectedService, lead?.serviceKey);
     return true;
   }
 
-  // ─── NEW USER / TRIGGER KEYWORD: Start Step 1 ───
-  const isStartKeyword =
-    /^(hi|hello|hey|start|menu|get\s*started)\b/i.test(lowerText) ||
-    lowerText.includes('saw your ad') ||
-    lowerText.includes('welcome to pentacloud') ||
-    !!referralHeadline;
-
-  if (isStartKeyword || !lead) {
+  // ─── NEW USER FALLBACK: Start Step 1 if no lead exists yet ───
+  if (!lead) {
     console.log(`[leadFlowService] Starting new Lead Flow for ${cleanPhone} (Trigger: "${text}")`);
     await sendStep1Welcome(cleanPhone, referralHeadline);
     return true;
