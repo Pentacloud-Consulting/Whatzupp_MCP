@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { MessageSquare, Mail, Lock, ArrowRight, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Mail, Lock, ArrowRight, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 
 export default function LoginPage() {
@@ -51,11 +51,6 @@ export default function LoginPage() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleAdminQuickFill = () => {
-    setEmail('admin@whatzupp.com');
-    setPassword('Pentacloud@123');
   };
 
   return (
@@ -140,18 +135,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Quick Fill for Super Admin */}
-          <div className="pt-2 border-t border-white/10 text-center space-y-2">
-            <button
-              type="button"
-              onClick={handleAdminQuickFill}
-              className="text-xs font-semibold text-[#25D366] hover:underline inline-flex items-center gap-1.5"
-            >
-              <ShieldCheck size={14} /> Auto-fill Super Admin Credentials
-            </button>
-          </div>
-
-          <div className="text-center pt-2 text-xs text-gray-400 border-t border-white/10">
+          <div className="text-center pt-4 text-xs text-gray-400 border-t border-white/10">
             Need an enterprise tenant account?{' '}
             <Link href="/signup" className="text-[#25D366] font-semibold hover:underline">
               Request workspace onboarding
