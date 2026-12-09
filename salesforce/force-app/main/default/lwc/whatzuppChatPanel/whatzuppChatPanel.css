@@ -28,6 +28,15 @@
     font-size: 13px;
 }
 
+.header-brand-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background-color: #ffffff;
+    padding: 2px;
+    object-fit: contain;
+}
+
 .dot {
     width: 8px;
     height: 8px;
@@ -71,6 +80,14 @@
 .empty-icon {
     font-size: 32px;
     margin-bottom: 8px;
+}
+
+.empty-brand-logo {
+    height: 44px;
+    width: auto;
+    margin: 0 auto 10px auto;
+    display: block;
+    object-fit: contain;
 }
 
 .empty-title {

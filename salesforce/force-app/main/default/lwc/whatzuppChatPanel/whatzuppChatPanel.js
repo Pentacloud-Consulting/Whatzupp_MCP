@@ -2,6 +2,8 @@ import { LightningElement, api, track, wire } from 'lwc';
 import { getRecord, getFieldValue } from 'lightning/uiRecordApi';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { NavigationMixin } from 'lightning/navigation';
+import WHATZUPP_LOGO from '@salesforce/resourceUrl/WhatZuppLogo';
+import WHATZUPP_BRAND_LOGO from '@salesforce/resourceUrl/WhatZuppBrandLogo';
 
 // ─── Apex Controller Methods ───
 import getMessages from '@salesforce/apex/WhatzuppChatController.getMessages';
@@ -47,6 +49,9 @@ const EMOJI_CATEGORIES = [
 ];
 
 export default class WhatzuppChatPanel extends NavigationMixin(LightningElement) {
+    logoUrl = WHATZUPP_LOGO;
+    brandLogoUrl = WHATZUPP_BRAND_LOGO;
+
     @api recordId;
     @api objectApiName;
 

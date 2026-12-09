@@ -5,9 +5,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Phone, Mail, MessageSquare, MoreHorizontal, Copy, Check, ExternalLink,
-  Sparkles, RefreshCw, Shield, MapPin, Building, Briefcase, User, Star, ChevronRight, Edit3, X, Save, Trash2,
-  Calendar, Clock, FileText, CheckCircle2, Zap
+  Phone, Mail, MessageSquare, Copy, Check, ExternalLink,
+  RefreshCw, Shield, Edit3, X, Save, Trash2,
+  Calendar, Clock, Zap, Cloud
 } from 'lucide-react';
 import { Contact } from '@/types';
 import { useWorkspace } from '@/components/workspace/WorkspaceProvider';
@@ -90,19 +90,20 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
   // Sync edit fields whenever the selected contact or active workspace changes
   useEffect(() => {
     if (contact) {
-      const cleanName = contact.name.toLowerCase().replace(/[^a-z0-9]/g, '.');
-      const comp = contact.company || (contact.name.includes('WhatZupp') ? 'WhatZupp Enterprise' : 'Pentacloud Consulting');
-      const defaultEmail = (contact as any).email || `${cleanName}@${comp.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
-      const defaultPhone = contact.phoneNumber ? (contact.phoneNumber.startsWith('+') ? contact.phoneNumber : `+${contact.phoneNumber}`) : '+91 99523 74972';
-      const defaultTagsStr = isSalesCloud ? 'Lead, Sales Cloud, VIP' : 'Subscriber, SFMC, VIP';
+      const comp = contact.company || '';
+      const defaultEmail = (contact as any).email || '';
+      const defaultPhone = contact.phoneNumber
+        ? (contact.phoneNumber.startsWith('+') ? contact.phoneNumber : `+${contact.phoneNumber}`)
+        : '';
+      const defaultTagsStr = (contact as any).tags ? (contact as any).tags.join(', ') : '';
 
       setEditFields({
         phone: defaultPhone,
         email: defaultEmail,
         company: comp,
-        designation: (contact as any).designation || (contact.name.includes('Contact') ? 'Enterprise Lead' : 'Sales Consultant'),
-        location: (contact as any).location || 'Bengaluru, India',
-        tags: (contact as any).tags ? (contact as any).tags.join(', ') : defaultTagsStr
+        designation: (contact as any).designation || '',
+        location: (contact as any).location || '',
+        tags: defaultTagsStr
       });
       setIsEditing(false);
     }
@@ -110,13 +111,13 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
 
   if (!contact) {
     return (
-      <div className="w-[320px] h-full bg-white border-l border-slate-200/80 flex flex-col items-center justify-center p-5 text-center shrink-0">
-        <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center mb-3 text-[#00C853]">
-          <Shield size={24} />
+      <div className="w-[320px] h-full bg-white border-l border-slate-200 flex flex-col items-center justify-center p-5 text-center shrink-0">
+        <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-3 text-[#16A34A]">
+          <Shield size={22} />
         </div>
-        <h3 className="text-sm font-extrabold text-slate-900 mb-1">CRM Intelligence Panel</h3>
-        <p className="text-[11px] text-slate-500 max-w-[220px] leading-relaxed">
-          Select a contact conversation to inspect real-time Salesforce records & AI insights.
+        <h3 className="text-sm font-semibold text-slate-900 mb-1">CRM Intelligence Panel</h3>
+        <p className="text-xs text-slate-500 max-w-[220px] leading-relaxed">
+          Select a conversation to view Salesforce CRM fields and scheduled follow-ups.
         </p>
       </div>
     );
@@ -128,9 +129,10 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  const handleRefreshSync = () => {
+  const handleRefreshSync = async () => {
     setIsSyncing(true);
-    setTimeout(() => setIsSyncing(false), 1200);
+    await loadFollowUps();
+    setIsSyncing(false);
   };
 
   const handleSaveEdit = () => {
@@ -148,49 +150,46 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
     }
   };
 
-  const initials = contact.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'MW';
+  const initials = contact.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'CT';
 
-  // Derived dynamic fields from contact object
-  const cleanName = contact.name.toLowerCase().replace(/[^a-z0-9]/g, '.');
-  const compName = editFields.company || (contact as any).company || 'Pentacloud Consulting';
-  const displayEmail = editFields.email || (contact as any).email || `${cleanName}@${compName.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
-  const displayPhone = editFields.phone || (contact.phoneNumber ? (contact.phoneNumber.startsWith('+') ? contact.phoneNumber : `+${contact.phoneNumber}`) : '+91 99523 74972');
-  const displayDesignation = editFields.designation || (contact as any).designation || 'Sales Consultant';
-  const displayLocation = editFields.location || (contact as any).location || 'Bengaluru, India';
-  const tagList = editFields.tags ? editFields.tags.split(',').map(t => t.trim()).filter(Boolean) : ['Lead', 'Sales Cloud', 'VIP'];
+  // Derived real fields from contact object (never invent defaults)
+  const compName = editFields.company || (contact as any).company || '—';
+  const displayEmail = editFields.email || (contact as any).email || '';
+  const displayPhone = editFields.phone || (contact.phoneNumber ? (contact.phoneNumber.startsWith('+') ? contact.phoneNumber : `+${contact.phoneNumber}`) : '');
+  const displayDesignation = editFields.designation || (contact as any).designation || '';
+  const displayLocation = editFields.location || (contact as any).location || '';
+  const tagList = editFields.tags ? editFields.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
 
-  // Salesforce Dynamic Integration Details
-  const leadStatus = (contact as any).salesforceObjectType === 'Contact' ? 'Converted' : 'Qualified';
-  const sfAccount = compName;
-  const sfContact = contact.name;
-  const sfOpportunity = (contact as any).opportunityName || `New Business - ${contact.name.split(' ')[0]} ${new Date().getFullYear()}`;
-  const sfOwner = (contact as any).ownerName || 'Waseem';
+  const sfRecordType = (contact as any).salesforceObjectType || (isSalesCloud ? 'Lead / Contact' : 'Subscriber');
+  const sfRecordId = (contact as any).salesforceRecordId || '—';
   const sfSyncUpdated = (contact as any).lastSyncedAt
-    ? new Date((contact as any).lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : 'Today, 01:10 PM';
+    ? new Date((contact as any).lastSyncedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : 'Not synced';
 
   return (
-    <aside className="w-[320px] h-full bg-white border-l border-slate-200/80 flex flex-col shrink-0 font-sans shadow-[-4px_0_20px_rgba(15,23,42,0.03)] z-20 overflow-hidden">
+    <aside className="w-[320px] h-full bg-white border-l border-slate-200 flex flex-col shrink-0 font-sans z-20 overflow-hidden">
       
       {/* ─── Top Tabs ─── */}
-      <div className="px-4 pt-2.5 pb-0 border-b border-slate-200/80 bg-slate-50/60 shrink-0">
-        <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
-          {(['contact', 'crm', 'notes', 'activity'] as const).map(tab => (
+      <div className="px-4 pt-2.5 pb-0 border-b border-slate-200 bg-slate-50/70 shrink-0">
+        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+          {([
+            { id: 'contact', label: 'Contact' },
+            { id: 'crm', label: 'CRM' },
+            { id: 'notes', label: `Follow-Ups (${followUps.length})` },
+            { id: 'activity', label: 'Activity' },
+          ] as const).map(tab => (
             <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`pb-2 px-0.5 transition-all relative capitalize ${
-                activeTab === tab
-                  ? 'text-[#00C853] font-extrabold'
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`pb-2 px-0.5 transition-colors relative cursor-pointer ${
+                activeTab === tab.id
+                  ? 'text-[#16A34A] font-bold'
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              {tab === 'notes' ? 'Notes (3)' : tab}
-              {activeTab === tab && (
-                <motion.div
-                  layoutId="crm-tab-indicator"
-                  className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#00C853] rounded-t-full"
-                />
+              {tab.label}
+              {activeTab === tab.id && (
+                <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#16A34A] rounded-t-full" />
               )}
             </button>
           ))}
@@ -201,62 +200,57 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 scrollbar-thin">
         
         {/* Contact Card Header */}
-        <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70 shadow-xs flex flex-col items-center text-center relative group">
-          <div className="relative mb-2">
-            <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#052E2B] via-[#00C853] to-[#00E676] flex items-center justify-center text-white text-base font-black shadow-md ring-2 ring-emerald-500/10">
-              {initials}
-            </div>
-            <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#00C853] border-2 border-white ring-1 ring-emerald-500/20" />
+        <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 flex flex-col items-center text-center relative">
+          <div className="mb-2 w-11 h-11 rounded-full bg-[#0B1917] flex items-center justify-center text-white text-sm font-semibold">
+            {initials}
           </div>
 
-          <div className="flex items-center gap-1 justify-center">
-            <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">{contact.name}</h3>
-            <button className="text-slate-400 hover:text-slate-600"><MoreHorizontal size={14} /></button>
-          </div>
-          <p className="text-[10px] font-semibold text-slate-500 mt-0.5">{displayDesignation} | {compName}</p>
-          <div className="flex items-center gap-1 mt-0.5 text-[10px] font-extrabold text-[#00C853]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#00C853] animate-pulse" /> Online
+          <h3 className="text-sm font-bold text-slate-900 tracking-tight">{contact.name}</h3>
+          {(displayDesignation || compName !== '—') && (
+            <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+              {[displayDesignation, compName !== '—' ? compName : ''].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <div className="mt-1.5 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-[#15803D]">
+            {contact.whatsappStatus || 'Subscribed'}
           </div>
 
           {/* Quick Action Pills */}
-          <div className="grid grid-cols-4 gap-1.5 w-full mt-3 pt-3 border-t border-slate-200/60">
+          <div className="grid grid-cols-3 gap-1.5 w-full mt-3 pt-3 border-t border-slate-200">
             <a
-              href={`tel:${displayPhone}`}
-              className="flex flex-col items-center gap-0.5 p-1.5 rounded-lg bg-white border border-slate-200/80 hover:border-[#00C853]/40 hover:bg-emerald-50/50 transition-all text-slate-700 shadow-2xs"
+              href={displayPhone ? `tel:${displayPhone}` : undefined}
+              className="flex flex-col items-center gap-0.5 p-1.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors text-slate-700"
             >
-              <Phone size={13} className="text-[#00C853]" />
-              <span className="text-[9px] font-bold">Call</span>
+              <Phone size={13} className="text-[#16A34A]" />
+              <span className="text-[10px] font-medium">Call</span>
             </a>
             <a
-              href={`mailto:${displayEmail}`}
-              className="flex flex-col items-center gap-0.5 p-1.5 rounded-lg bg-white border border-slate-200/80 hover:border-[#00C853]/40 hover:bg-emerald-50/50 transition-all text-slate-700 shadow-2xs"
+              href={displayEmail ? `mailto:${displayEmail}` : undefined}
+              className="flex flex-col items-center gap-0.5 p-1.5 rounded-lg bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-colors text-slate-700"
             >
-              <Mail size={13} className="text-blue-500" />
-              <span className="text-[9px] font-bold">Email</span>
+              <Mail size={13} className="text-blue-600" />
+              <span className="text-[10px] font-medium">Email</span>
             </a>
             <a
-              href={`https://wa.me/${contact.phoneNumber.replace(/[^0-9]/g, '')}`}
+              href={`https://wa.me/${(contact.phoneNumber || '').replace(/[^0-9]/g, '')}`}
               target="_blank"
               rel="noreferrer"
-              className="flex flex-col items-center gap-0.5 p-1.5 rounded-lg bg-white border border-slate-200/80 hover:border-[#00C853]/40 hover:bg-emerald-50/50 transition-all text-slate-700 shadow-2xs"
+              className="flex flex-col items-center gap-0.5 p-1.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors text-slate-700"
             >
-              <MessageSquare size={13} className="text-[#00C853]" />
-              <span className="text-[9px] font-bold">WhatsApp</span>
+              <MessageSquare size={13} className="text-[#16A34A]" />
+              <span className="text-[10px] font-medium">WhatsApp</span>
             </a>
-            <button className="flex flex-col items-center gap-0.5 p-1.5 rounded-lg bg-white border border-slate-200/80 hover:border-[#00C853]/40 hover:bg-emerald-50/50 transition-all text-slate-700 shadow-2xs">
-              <MoreHorizontal size={13} className="text-slate-400" />
-              <span className="text-[9px] font-bold">More</span>
-            </button>
           </div>
         </div>
 
         {/* About / Field Info Section */}
+        {activeTab === 'contact' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider font-mono">About</h4>
+            <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">About</h4>
             <button
               onClick={() => setIsEditing(!isEditing)}
-              className="text-xs font-extrabold text-[#00C853] hover:underline flex items-center gap-1"
+              className="text-xs font-semibold text-[#16A34A] hover:underline flex items-center gap-1 cursor-pointer"
             >
               {isEditing ? <X size={12} /> : <Edit3 size={12} />}
               {isEditing ? 'Cancel' : 'Edit'}
@@ -264,146 +258,144 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
           </div>
 
           {isEditing ? (
-            <div className="bg-slate-50 rounded-2xl border border-emerald-200 p-3.5 space-y-3 shadow-2xs text-xs">
+            <div className="bg-slate-50 rounded-xl border border-emerald-200 p-3.5 space-y-3 text-xs">
               <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Phone</label>
+                <label className="text-[10px] font-semibold text-slate-500 block mb-1">Phone</label>
                 <input
                   type="text"
                   value={editFields.phone}
                   onChange={e => setEditFields({ ...editFields, phone: e.target.value })}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-mono font-bold text-slate-900"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-mono font-medium text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Email</label>
+                <label className="text-[10px] font-semibold text-slate-500 block mb-1">Email</label>
                 <input
                   type="email"
                   value={editFields.email}
                   onChange={e => setEditFields({ ...editFields, email: e.target.value })}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-slate-900"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Company</label>
+                <label className="text-[10px] font-semibold text-slate-500 block mb-1">Company</label>
                 <input
                   type="text"
                   value={editFields.company}
                   onChange={e => setEditFields({ ...editFields, company: e.target.value })}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-slate-900"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Designation</label>
+                <label className="text-[10px] font-semibold text-slate-500 block mb-1">Designation</label>
                 <input
                   type="text"
                   value={editFields.designation}
                   onChange={e => setEditFields({ ...editFields, designation: e.target.value })}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-slate-900"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Location</label>
+                <label className="text-[10px] font-semibold text-slate-500 block mb-1">Location</label>
                 <input
                   type="text"
                   value={editFields.location}
                   onChange={e => setEditFields({ ...editFields, location: e.target.value })}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-slate-900"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Tags (comma separated)</label>
+                <label className="text-[10px] font-semibold text-slate-500 block mb-1">Tags (comma separated)</label>
                 <input
                   type="text"
                   value={editFields.tags}
                   onChange={e => setEditFields({ ...editFields, tags: e.target.value })}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-slate-900"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-900"
                 />
               </div>
 
               <button
                 onClick={handleSaveEdit}
-                className="w-full py-2 rounded-xl bg-[#00C853] hover:bg-[#00E676] text-white font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                className="w-full py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Save size={13} /> Save Contact Details
               </button>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 space-y-2.5 shadow-2xs text-xs">
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5 text-xs">
               
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500 font-semibold">Phone</span>
+                <span className="text-slate-500 font-medium">Phone</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-900 font-mono">{displayPhone}</span>
-                  <button
-                    onClick={() => copyToClipboard(displayPhone, 'phone')}
-                    className="text-slate-400 hover:text-slate-700 p-0.5"
-                    title="Copy Phone"
-                  >
-                    {copiedField === 'phone' ? <Check size={13} className="text-[#00C853]" /> : <Copy size={13} />}
-                  </button>
+                  <span className="font-semibold text-slate-900 font-mono">{displayPhone || '—'}</span>
+                  {displayPhone && (
+                    <button
+                      onClick={() => copyToClipboard(displayPhone, 'phone')}
+                      className="text-slate-400 hover:text-slate-700 p-0.5"
+                      title="Copy Phone"
+                    >
+                      {copiedField === 'phone' ? <Check size={13} className="text-[#16A34A]" /> : <Copy size={13} />}
+                    </button>
+                  )}
                 </div>
               </div>
 
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500 font-semibold">Email</span>
+                <span className="text-slate-500 font-medium">Email</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-900 truncate max-w-[160px]">{displayEmail}</span>
-                  <button
-                    onClick={() => copyToClipboard(displayEmail, 'email')}
-                    className="text-slate-400 hover:text-slate-700 p-0.5"
-                    title="Copy Email"
-                  >
-                    {copiedField === 'email' ? <Check size={13} className="text-[#00C853]" /> : <Copy size={13} />}
-                  </button>
+                  <span className="font-semibold text-slate-900 truncate max-w-[160px]">{displayEmail || '—'}</span>
+                  {displayEmail && (
+                    <button
+                      onClick={() => copyToClipboard(displayEmail, 'email')}
+                      className="text-slate-400 hover:text-slate-700 p-0.5"
+                      title="Copy Email"
+                    >
+                      {copiedField === 'email' ? <Check size={13} className="text-[#16A34A]" /> : <Copy size={13} />}
+                    </button>
+                  )}
                 </div>
               </div>
 
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500 font-semibold">Company</span>
-                <span className="font-bold text-slate-900">{compName}</span>
+                <span className="text-slate-500 font-medium">Company</span>
+                <span className="font-semibold text-slate-900 truncate max-w-[160px]">{compName}</span>
               </div>
 
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500 font-semibold">Designation</span>
-                <span className="font-bold text-slate-900">{displayDesignation}</span>
+                <span className="text-slate-500 font-medium">Designation</span>
+                <span className="font-semibold text-slate-900">{displayDesignation || '—'}</span>
               </div>
 
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500 font-semibold">Location</span>
-                <span className="font-bold text-slate-900">{displayLocation}</span>
+                <span className="text-slate-500 font-medium">Location</span>
+                <span className="font-semibold text-slate-900">{displayLocation || '—'}</span>
               </div>
 
               {(contact.leadScore !== undefined && contact.leadScore !== null) || ((contact as any).score !== undefined && (contact as any).score !== null) ? (
                 <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                  <span className="text-slate-500 font-semibold flex items-center gap-1">
-                    <Zap size={13} className="text-amber-500 fill-amber-500" /> Lead Score
+                  <span className="text-slate-500 font-medium flex items-center gap-1">
+                    <Zap size={13} className="text-amber-500" /> Score
                   </span>
-                  <span className="font-bold text-slate-900">
-                    <span className="bg-amber-100 text-amber-700 px-2.5 py-0.5 rounded-md border border-amber-200 font-mono">
-                      {contact.leadScore ?? (contact as any).score}
-                    </span>
+                  <span className="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md border border-amber-200 font-mono font-semibold">
+                    {contact.leadScore ?? (contact as any).score}
                   </span>
                 </div>
               ) : null}
 
               <div className="flex items-center justify-between pt-1">
-                <span className="text-slate-500 font-semibold">Tags</span>
+                <span className="text-slate-500 font-medium">Tags</span>
                 <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                  {tagList.map((tag, idx) => (
+                  {tagList.length === 0 ? (
+                    <span className="text-slate-400">None</span>
+                  ) : tagList.map((tag, idx) => (
                     <span
                       key={idx}
-                      className={`px-2 py-0.5 rounded-md font-bold text-[10px] border ${
-                        tag.toLowerCase() === 'vip'
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : tag.toLowerCase().includes('sales')
-                          ? 'bg-blue-50 text-blue-700 border-blue-200'
-                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      }`}
+                      className="px-2 py-0.5 rounded-md font-semibold text-[10px] border bg-emerald-50 text-[#15803D] border-emerald-200"
                     >
                       {tag}
                     </span>
@@ -413,33 +405,32 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
             </div>
           )}
         </div>
+        )}
 
-        {/* ─── Scheduled Follow-Ups Section (Right Side Panel) ─── */}
-        <div className="bg-gradient-to-br from-emerald-50 via-teal-50/60 to-emerald-100/50 border border-emerald-300/80 rounded-2xl p-3.5 space-y-2.5 shadow-2xs relative overflow-hidden">
+        {/* ─── Scheduled Follow-Ups Section ─── */}
+        {(activeTab === 'contact' || activeTab === 'notes' || activeTab === 'activity') && (
+        <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-900 font-extrabold text-xs">
-              <div className="w-6 h-6 rounded-lg bg-[#00C853] text-white flex items-center justify-center shadow-2xs">
-                <Calendar size={14} />
+            <div className="flex items-center gap-2 text-slate-900 font-semibold text-xs">
+              <div className="w-6 h-6 rounded-md bg-[#16A34A] text-white flex items-center justify-center">
+                <Calendar size={13} />
               </div>
               <span>Scheduled Follow-Ups ({followUps.length})</span>
             </div>
-            <span className="px-2 py-0.5 rounded-full bg-[#00C853] text-white font-extrabold text-[9px] tracking-wider uppercase shadow-2xs">
-              Active
-            </span>
           </div>
 
           {followUps.length === 0 ? (
-            <div className="bg-white/80 backdrop-blur-xs rounded-xl p-3 text-center border border-emerald-100/80">
-              <p className="text-xs font-semibold text-slate-500">No scheduled follow-ups yet.</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Use the "Follow Up" button in chat header to set a reminder.</p>
+            <div className="bg-white rounded-lg p-3 text-center border border-emerald-200/70">
+              <p className="text-xs font-medium text-slate-600">No scheduled follow-ups yet.</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Use Follow Up in the chat header to schedule one.</p>
             </div>
           ) : (
             <div className="space-y-2">
               {followUps.map(fu => (
-                <div key={fu.id} className="bg-white rounded-xl p-3 border border-emerald-200/80 shadow-2xs space-y-1.5 transition-all hover:border-emerald-300">
+                <div key={fu.id} className="bg-white rounded-lg p-3 border border-emerald-200 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                      <Clock size={13} className="text-[#00C853]" />
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                      <Clock size={13} className="text-[#16A34A]" />
                       <span>{fu.date} at {fu.time}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -447,7 +438,7 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
                         <div className="flex items-center gap-1 mr-1">
                           <button
                             onClick={() => window.dispatchEvent(new CustomEvent('wz_followup_edit', { detail: { contactId: contact?.id, followUp: fu } }))}
-                            className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                            className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
                             title="Edit Follow-Up"
                           >
                             <Edit3 size={13} />
@@ -464,25 +455,25 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
                                 console.error('Failed to delete follow-up', e);
                               }
                             }}
-                            className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
                             title="Delete Follow-Up"
                           >
                             <Trash2 size={13} />
                           </button>
                         </div>
                       )}
-                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-extrabold border ${
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
                         fu.status === 'Sent'
                           ? 'bg-blue-50 text-blue-700 border-blue-200'
                           : fu.status === 'Failed'
                           ? 'bg-red-50 text-red-700 border-red-200'
-                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-emerald-50 text-[#15803D] border-emerald-200'
                       }`}>
-                        {fu.status === 'Sent' ? '✓ Sent' : fu.status === 'Failed' ? '✕ Failed' : '⏳ Scheduled'}
+                        {fu.status}
                       </span>
                     </div>
                   </div>
-                  <p className="text-xs font-semibold text-slate-700 leading-snug break-words">
+                  <p className="text-xs text-slate-700 leading-snug break-words">
                     {fu.message}
                   </p>
                 </div>
@@ -490,138 +481,129 @@ export default function CrmIntelligencePanel({ contact, onClose, onUpdateContact
             </div>
           )}
         </div>
+        )}
 
         {/* Salesforce CRM / SFMC Intelligence Widget */}
-        {isSalesCloud ? (
+        {(activeTab === 'contact' || activeTab === 'crm' || activeTab === 'activity') && (
+        isSalesCloud ? (
           /* ─── Sales Cloud Workspace View ─── */
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 space-y-2.5 shadow-2xs relative overflow-hidden">
-            <div className="h-1 bg-gradient-to-r from-blue-500 via-cyan-400 to-blue-600 absolute top-0 left-0 right-0" />
+          <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5 relative overflow-hidden">
+            <div className="h-1 bg-[#0284C7] absolute top-0 left-0 right-0" />
             
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between pt-0.5">
               <div className="flex items-center gap-1.5">
-                <div className="w-5 h-5 rounded-md bg-blue-500/10 flex items-center justify-center text-blue-600 font-black text-xs">
-                  ☁️
+                <div className="w-5 h-5 rounded-md bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600">
+                  <Cloud size={12} />
                 </div>
-                <h4 className="text-xs font-black text-slate-900">Salesforce Sales Cloud</h4>
+                <h4 className="text-xs font-bold text-slate-900">Salesforce Sales Cloud</h4>
               </div>
 
               <a
-                href="https://salesforce.com"
+                href="https://login.salesforce.com"
                 target="_blank"
                 rel="noreferrer"
-                className="text-[10px] font-extrabold text-blue-600 hover:underline flex items-center gap-0.5"
+                className="text-[10px] font-semibold text-sky-600 hover:underline flex items-center gap-0.5"
               >
-                View in Salesforce <ExternalLink size={11} />
+                Salesforce <ExternalLink size={11} />
               </a>
             </div>
 
             <div className="space-y-1.5 text-xs pt-0.5">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-medium">Lead Status</span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[9px] border border-emerald-200/80">
-                  {leadStatus}
+                <span className="text-slate-500 font-medium">Object Type</span>
+                <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-semibold text-[10px] border border-sky-200">
+                  {sfRecordType}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-medium">Account</span>
-                <span className="font-bold text-slate-900 truncate max-w-[150px] text-right">{sfAccount}</span>
+                <span className="text-slate-500 font-medium">Record ID</span>
+                <span className="font-mono text-[11px] font-semibold text-slate-900 truncate max-w-[160px] text-right">{sfRecordId}</span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 font-medium">Account / Company</span>
+                <span className="font-semibold text-slate-900 truncate max-w-[150px] text-right">{compName}</span>
               </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 font-medium">Contact</span>
-                <span className="font-bold text-blue-600 hover:underline cursor-pointer">{sfContact}</span>
+                <span className="font-semibold text-slate-900 truncate max-w-[150px] text-right">{contact.name}</span>
               </div>
 
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-medium">Opportunity</span>
-                <span className="font-bold text-slate-900 truncate max-w-[150px] text-right">{sfOpportunity}</span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-medium">Owner</span>
-                <span className="font-bold text-slate-900">{sfOwner}</span>
-              </div>
-
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[10px]">
-                <span className="text-slate-400 font-medium">Sync Updated</span>
+              <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px]">
+                <span className="text-slate-500 font-medium">Last Synced</span>
                 <button
                   onClick={handleRefreshSync}
-                  className="text-slate-500 hover:text-slate-800 font-mono font-semibold flex items-center gap-1"
+                  className="text-slate-600 hover:text-slate-900 font-mono flex items-center gap-1 cursor-pointer"
                 >
-                  <RefreshCw size={11} className={isSyncing ? 'animate-spin text-blue-600' : ''} /> {sfSyncUpdated}
+                  <RefreshCw size={11} className={isSyncing ? 'animate-spin text-sky-600' : ''} /> {sfSyncUpdated}
                 </button>
               </div>
             </div>
           </div>
         ) : (
           /* ─── Marketing Cloud (SFMC) Workspace View ─── */
-          <div className="bg-white rounded-2xl border border-emerald-200/80 p-3.5 space-y-2.5 shadow-2xs relative overflow-hidden">
-            <div className="h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 absolute top-0 left-0 right-0" />
+          <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5 relative overflow-hidden">
+            <div className="h-1 bg-[#16A34A] absolute top-0 left-0 right-0" />
             
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between pt-0.5">
               <div className="flex items-center gap-1.5">
-                <div className="w-5 h-5 rounded-md bg-emerald-500/10 flex items-center justify-center text-emerald-600 font-black text-xs">
-                  ☁️
+                <div className="w-5 h-5 rounded-md bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#16A34A]">
+                  <Cloud size={12} />
                 </div>
-                <h4 className="text-xs font-black text-slate-900">Marketing Cloud (SFMC)</h4>
+                <h4 className="text-xs font-bold text-slate-900">Marketing Cloud (SFMC)</h4>
               </div>
 
               <a
                 href="https://mc.exacttarget.com"
                 target="_blank"
                 rel="noreferrer"
-                className="text-[10px] font-extrabold text-emerald-600 hover:underline flex items-center gap-0.5"
+                className="text-[10px] font-semibold text-[#16A34A] hover:underline flex items-center gap-0.5"
               >
-                View Data Extension <ExternalLink size={11} />
+                ExactTarget <ExternalLink size={11} />
               </a>
             </div>
 
             <div className="space-y-1.5 text-xs pt-0.5">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-medium">Subscriber Status</span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[9px] border border-emerald-200/80">
-                  Active
+                <span className="text-slate-500 font-medium">Opt-In Status</span>
+                <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#15803D] font-semibold text-[10px] border border-emerald-200">
+                  {contact.whatsappStatus || 'Active'}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 font-medium">Subscriber Key</span>
-                <span className="font-mono font-bold text-slate-900 truncate max-w-[150px] text-right">
-                  {contact.phoneNumber ? contact.phoneNumber.replace(/[^0-9]/g, '') : '919952374972'}
+                <span className="font-mono font-semibold text-slate-900 truncate max-w-[150px] text-right">
+                  {contact.phoneNumber ? contact.phoneNumber.replace(/[^0-9]/g, '') : '—'}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 font-medium">Data Extension</span>
-                <span className="font-bold text-emerald-700 truncate max-w-[150px] text-right">
+                <span className="font-semibold text-[#15803D] truncate max-w-[150px] text-right">
                   WhatZupp_Contacts_DE
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-medium">Journey Status</span>
-                <span className="font-bold text-slate-900 truncate max-w-[150px] text-right">
-                  Pentacloud Onboarding
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
                 <span className="text-slate-500 font-medium">Channel</span>
-                <span className="font-bold text-slate-900">WhatsApp / SFMC</span>
+                <span className="font-semibold text-slate-900">WhatsApp / SFMC</span>
               </div>
 
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[10px]">
-                <span className="text-slate-400 font-medium">DE Sync Updated</span>
+              <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px]">
+                <span className="text-slate-500 font-medium">DE Synced</span>
                 <button
                   onClick={handleRefreshSync}
-                  className="text-slate-500 hover:text-slate-800 font-mono font-semibold flex items-center gap-1"
+                  className="text-slate-600 hover:text-slate-900 font-mono flex items-center gap-1 cursor-pointer"
                 >
-                  <RefreshCw size={11} className={isSyncing ? 'animate-spin text-emerald-600' : ''} /> {sfSyncUpdated}
+                  <RefreshCw size={11} className={isSyncing ? 'animate-spin text-[#16A34A]' : ''} /> {sfSyncUpdated}
                 </button>
               </div>
             </div>
           </div>
+        )
         )}
 
       </div>

@@ -647,11 +647,8 @@ function NewCoverageWizard({ onClose, onSubmit, users, wsId, wsKey }: {
                         {isLoadingContacts ? (
                           <div className="text-xs text-slate-400 p-2 text-center">Loading contacts...</div>
                         ) : contacts.length === 0 ? (
-                          <div className="text-xs text-slate-400 p-2 text-center flex flex-col gap-2">
-                            <span>No contacts assigned to this owner.</span>
-                            <span className="font-mono text-[9px] text-slate-300 break-all">
-                              (Debug: Owner: {form.originalOwnerId} | {debugInfo})
-                            </span>
+                          <div className="text-xs text-slate-500 p-2 text-center">
+                            No contacts assigned to this owner.
                           </div>
                         ) : (
                           contacts.map(c => (

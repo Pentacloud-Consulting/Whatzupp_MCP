@@ -5,7 +5,7 @@
 // Authentication removed — app is integrated directly with SFMC
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { LayoutDashboard, MessageSquare, Users2, Send, LayoutTemplate, Target, BarChart3, Cloud, CircleDot, Settings, Crown, HelpCircle, Shield, LogOut, Bell, RefreshCw, Tag, FolderKanban, Phone, ShieldCheck, Zap } from 'lucide-react';
+import { LayoutDashboard, MessageSquare, Users2, Send, LayoutTemplate, Target, BarChart3, Cloud, CircleDot, Settings, HelpCircle, Shield, LogOut, Bell, RefreshCw, Tag, FolderKanban, Phone, ShieldCheck, Zap, AlertTriangle } from 'lucide-react';
 import WorkspaceSwitcher from '@/components/workspace/WorkspaceSwitcher';
 import { useWorkspace } from '@/components/workspace/WorkspaceProvider';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -45,8 +45,8 @@ class ViewErrorBoundary extends React.Component<{ children: React.ReactNode }, {
       return (
         <div className="flex-1 flex flex-col items-center justify-center p-8 bg-[#F8FAFC]">
           <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 max-w-md text-center">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
-              ⚠️
+            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
+              <AlertTriangle size={22} />
             </div>
             <h3 className="text-lg font-bold text-gray-900 mb-1">View Loading Notice</h3>
             <p className="text-xs text-gray-500 mb-4">{this.state.error}</p>
@@ -201,10 +201,10 @@ export default function AppShell() {
     return true;
   });
 
-  // Derive display name from session user or fallback
-  const rawName = user?.fullName || (isAuthLoading ? 'Authenticating...' : 'Waseem');
+  // Derive display name from session user or neutral fallback
+  const rawName = user?.fullName || (isAuthLoading ? 'Authenticating...' : 'Workspace User');
   const displayName = rawName.replace(/\s*\([^)]*\)/g, '').trim();
-  const initials = isAuthLoading && !user ? '...' : (displayName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'MW');
+  const initials = isAuthLoading && !user ? '...' : (displayName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'WU');
 
   const getRoleDisplayName = (role: string | undefined) => {
     switch (role) {
@@ -212,13 +212,13 @@ export default function AppShell() {
       case 'TENANT_ADMIN': return 'Tenant Admin';
       case 'MANAGER': return 'Manager';
       case 'AGENT': return 'Agent';
-      default: return isAuthLoading ? 'Authenticating...' : 'Super Admin';
+      default: return isAuthLoading ? 'Authenticating...' : 'Member';
     }
   };
 
   const roleDisplayName = getRoleDisplayName(user?.role);
   const companyName = user?.tenantName || 'WhatZupp Platform';
-  const roleDisplayString = (user?.role === 'SUPER_ADMIN' || (!user && !isAuthLoading))
+  const roleDisplayString = (user?.role === 'SUPER_ADMIN')
     ? 'Super Admin • WhatZupp Platform'
     : isAuthLoading && !user ? 'Authenticating...' : `${roleDisplayName} • ${companyName}`;
 
@@ -298,8 +298,10 @@ export default function AppShell() {
           }}
         >
           {/* 1. Top Brand Logo */}
-          <div className="flex items-center justify-center px-3 pt-6 pb-5 shrink-0">
-            <img src="/logo_final.png" alt="WhatZupp Logo" className="w-[200px] h-auto object-contain shrink-0 drop-shadow-lg" />
+          <div className="flex items-center justify-center px-3 pt-5 pb-4 shrink-0">
+            <div className="w-full bg-white rounded-2xl px-4 py-2.5 flex items-center justify-center shadow-md">
+              <img src="/logo_final.png" alt="WhatZupp Logo" className="h-11 w-auto object-contain shrink-0" />
+            </div>
           </div>
 
           {/* 2. Navigation Menu Links List */}
@@ -337,35 +339,27 @@ export default function AppShell() {
             })}
           </div>
 
-          {/* 3. Bottom Widgets: Enterprise Plan & Need Help */}
-          <div className="w-full px-3 space-y-3 pb-5 pt-3 shrink-0 font-sans">
-            
-            {/* Enterprise Plan Card */}
-            <div className="bg-[#03342B]/80 border border-white/10 rounded-2xl p-3.5 text-xs shadow-inner">
-              <div className="text-white font-bold flex items-center justify-between mb-1.5">
-                <span className="flex items-center gap-2">
-                  <span className="text-amber-400 text-sm">👑</span>
-                  <span className="tracking-tight font-extrabold text-white text-xs">Enterprise Plan</span>
-                </span>
+          {/* 3. Bottom Footer: Active Workspace & Help */}
+          <div className="w-full px-3 space-y-2.5 pb-5 pt-3 shrink-0 font-sans border-t border-white/10">
+            <div className="bg-[#0B2622] border border-white/10 rounded-xl p-3 text-xs">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/70 mb-1">
+                Active Workspace
               </div>
-              <div className="text-emerald-200/80 font-mono text-[11px] mb-2 font-medium">
-                2,450 / 5,000
+              <div className="text-white font-semibold truncate text-xs">
+                {activeWorkspace?.name || 'WhatZupp CRM'}
               </div>
-              <div className="w-full bg-[#011F19] rounded-full h-2.5 overflow-hidden border border-white/10">
-                <div className="bg-gradient-to-r from-[#00C853] to-[#00E676] h-full w-[49%] rounded-full shadow-[0_0_10px_#00E676]" />
+              <div className="text-emerald-200/70 font-mono text-[11px] mt-1 tabular-nums">
+                {telemetry.totalConversations} contacts synced
               </div>
             </div>
 
-            {/* Need Help Button */}
-            <button
-              onClick={() => alert('Support is online 24/7. Connecting you with our team.')}
-              className="w-full py-2.5 px-3 rounded-2xl bg-[#03342B]/90 hover:bg-[#054336] text-white border border-white/10 flex items-center justify-center gap-2.5 text-xs font-bold transition-all shadow-md cursor-pointer active:scale-98"
+            <a
+              href="mailto:sales@whatzupp.com?subject=WhatZupp%20Workspace%20Support"
+              className="w-full py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 flex items-center justify-center gap-2 text-xs font-semibold transition-colors"
             >
-              <div className="w-6 h-6 rounded-lg bg-[#00C853]/20 text-[#00E676] flex items-center justify-center shrink-0 border border-[#00C853]/30">
-                <HelpCircle size={14} strokeWidth={2.5} />
-              </div>
-              <span className="font-extrabold tracking-tight">Need Help?</span>
-            </button>
+              <HelpCircle size={15} className="text-[#25D366]" />
+              <span>Support &amp; Docs</span>
+            </a>
           </div>
         </nav>
       )}

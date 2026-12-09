@@ -5,7 +5,7 @@ export default function PrivacyPolicy() {
     <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
         <div className="mb-8">
-          <Link href="/" className="text-[#8b5cf6] hover:underline flex items-center gap-2 text-sm font-medium">
+          <Link href="/" className="text-[#16A34A] hover:text-[#15803D] hover:underline flex items-center gap-2 text-sm font-semibold">
             &larr; Back to Home
           </Link>
         </div>
@@ -13,12 +13,12 @@ export default function PrivacyPolicy() {
         <h1 className="text-3xl font-bold tracking-tight text-slate-900 mb-6">Privacy Policy</h1>
         
         <div className="prose prose-slate max-w-none text-slate-600 space-y-6">
-          <p>Last updated: {new Date().toLocaleDateString()}</p>
+          <p className="text-sm text-slate-500">Effective Date: October 2026</p>
           
           <section>
             <h2 className="text-xl font-semibold text-slate-900 mb-3">1. Introduction</h2>
             <p>
-              Welcome to Whatzupp for Business ("we", "our", or "us"). We respect your privacy and are committed to protecting your personal data. This privacy policy explains how we collect, use, and safeguard your information when you use our WhatsApp Business Platform services.
+              Welcome to WhatZupp (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;). We respect your privacy and are committed to protecting your personal data. This privacy policy explains how we collect, use, and safeguard your information when you use our WhatsApp Business Platform services.
             </p>
           </section>
 

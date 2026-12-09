@@ -27,6 +27,7 @@
             <!-- Header Status Bar -->
             <div class="chat-header">
                 <div class="status-indicator">
+                    <img src={logoUrl} alt="WhatZupp" class="header-brand-logo" />
                     <span class="dot"></span>
                     <span class="phone-label">{headerTitle}</span>
                 </div>
@@ -44,7 +45,7 @@
             <div class="message-list" lwc:ref="messageList">
                 <template if:false={hasMessages}>
                     <div class="empty-state">
-                        <div class="empty-icon">💬</div>
+                        <img src={brandLogoUrl} alt="WhatZupp" class="empty-brand-logo" />
                         <p class="empty-title">No WhatsApp messages yet</p>
                         <p class="sub-text">Send a text message or a template to start chatting!</p>
                     </div>

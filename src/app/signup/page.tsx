@@ -93,8 +93,8 @@ export default function SignupPage() {
         
         {/* Logo Header */}
         <div className="text-center mb-8 space-y-2">
-          <Link href="/" className="inline-flex items-center justify-center mb-2">
-            <img src="/logo_final.png" alt="WhatZupp Logo" className="w-[230px] h-auto object-contain drop-shadow-lg" />
+          <Link href="/" className="inline-flex items-center justify-center mb-2 bg-white rounded-2xl px-6 py-3 shadow-lg">
+            <img src="/logo_final.png" alt="WhatZupp Logo" className="h-14 w-auto object-contain" />
           </Link>
           <h1 className="font-[Syne] text-2xl font-bold text-white pt-2">
             Request Enterprise Tenant Workspace

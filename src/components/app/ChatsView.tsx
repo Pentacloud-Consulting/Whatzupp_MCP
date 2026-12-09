@@ -682,31 +682,23 @@ export default function ChatsView() {
             </AnimatePresence>
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-[#F0F2F5] relative">
-            <div className="absolute inset-0 bg-[url('https://static.whatsapp.net/rsrc.php/v3/yl/r/1-kx0OqGgqE.png')] opacity-10 bg-repeat bg-center" />
-            <motion.div 
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.4, type: "spring" }}
-              className="relative z-10 flex flex-col items-center max-w-md mx-auto"
-            >
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-[#F8FAFC] relative">
+            <div className="relative z-10 flex flex-col items-center max-w-md mx-auto">
               <div 
-                className="mb-10 relative flex items-center justify-center px-12 py-8 rounded-3xl shadow-2xl border border-emerald-950/20"
-                style={{ background: 'linear-gradient(180deg, #01211C 0%, #032C25 50%, #011613 100%)' }}
+                className="mb-8 relative flex items-center justify-center px-10 py-6 rounded-2xl shadow-sm border border-slate-200 bg-[#0B1917]"
               >
-                <img src="/logo_final.png" alt="WhatZupp Workspace" className="w-[220px] drop-shadow-[0_8px_16px_rgba(0,0,0,0.4)]" />
+                <img src="/logo_final.png" alt="WhatZupp Workspace" className="w-[200px] h-auto object-contain" />
               </div>
-              <h2 className="text-3xl font-light text-slate-700 mb-4 tracking-tight">WhatZupp for Windows</h2>
-              <p className="text-[14px] text-slate-500 mb-10 leading-relaxed font-medium px-4">
-                Send and receive messages without keeping your phone online.<br/>
-                Use WhatZupp on up to 4 linked devices and 1 phone.
+              <h2 className="text-2xl font-semibold text-slate-900 mb-3 tracking-tight">WhatZupp Enterprise Inbox</h2>
+              <p className="text-sm text-slate-500 mb-8 leading-relaxed px-4">
+                Select a conversation on the left to send and receive real-time WhatsApp messages synced with your active workspace.
               </p>
               
-              <div className="flex items-center gap-2 mt-auto text-[11px] text-slate-400 font-medium">
-                <ShieldCheck size={14} className="text-slate-400" />
-                <span>End-to-end encrypted across your entire workspace</span>
+              <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+                <ShieldCheck size={15} className="text-[#16A34A]" />
+                <span>Synced securely via Meta WhatsApp Cloud API</span>
               </div>
-            </motion.div>
+            </div>
           </div>
         )}
       </div>

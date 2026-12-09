@@ -83,8 +83,8 @@ export default function SSOReceiverPage() {
   return (
     <div className="flex h-screen w-full items-center justify-center bg-[#F8FAFC]">
       <div className="flex flex-col items-center justify-center space-y-4">
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#00C853] via-[#00E676] to-[#052E2B] flex items-center justify-center shadow-lg shadow-emerald-950/20">
-          <span className="text-white font-black text-3xl italic tracking-tighter drop-shadow-sm select-none">w</span>
+        <div className="bg-white rounded-2xl px-5 py-3 shadow-md border border-slate-200 flex items-center justify-center">
+          <img src="/logo_final.png" alt="WhatZupp" className="h-12 w-auto object-contain select-none" />
         </div>
         
         {status && (

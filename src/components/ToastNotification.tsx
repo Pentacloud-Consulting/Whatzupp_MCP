@@ -28,7 +28,7 @@ const ToastNotification: React.FC<ToastNotificationProps> = ({
     .join('');
 
   const getAvatarColor = (name: string) => {
-    const colors = ['#8b5cf6', '#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4'];
+    const colors = ['#16A34A', '#0284C7', '#0F766E', '#D97706', '#059669', '#334155'];
     const hash = name.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0);
     return colors[hash % colors.length];
   };
@@ -62,14 +62,14 @@ const ToastNotification: React.FC<ToastNotificationProps> = ({
           cursor: 'pointer',
         }}
       >
-        {/* Glass card */}
+        {/* Card */}
         <div
           style={{
-            background: 'rgba(255, 255, 255, 0.95)',
-            backdropFilter: 'blur(20px)',
-            borderRadius: '16px',
-            border: '1px solid rgba(139, 92, 246, 0.15)',
-            boxShadow: '0 20px 60px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(139, 92, 246, 0.08), 0 8px 24px rgba(139, 92, 246, 0.08)',
+            background: 'rgba(255, 255, 255, 0.98)',
+            backdropFilter: 'blur(12px)',
+            borderRadius: '12px',
+            border: '1px solid #E2E8F0',
+            boxShadow: '0 12px 32px rgba(15, 23, 42, 0.12)',
             padding: '14px 16px',
             overflow: 'hidden',
             position: 'relative',
@@ -83,8 +83,8 @@ const ToastNotification: React.FC<ToastNotificationProps> = ({
               top: 0,
               bottom: 0,
               width: '4px',
-              background: 'linear-gradient(180deg, #8b5cf6, #c084fc)',
-              borderRadius: '16px 0 0 16px',
+              background: '#16A34A',
+              borderRadius: '12px 0 0 12px',
             }}
           />
 
@@ -95,9 +95,8 @@ const ToastNotification: React.FC<ToastNotificationProps> = ({
               style={{
                 width: '42px',
                 height: '42px',
-                borderRadius: '12px',
+                borderRadius: '10px',
                 backgroundColor: avatarColor,
-                boxShadow: `0 4px 12px ${avatarColor}40`,
                 color: '#fff',
                 fontSize: '14px',
                 fontWeight: 600,
@@ -111,7 +110,7 @@ const ToastNotification: React.FC<ToastNotificationProps> = ({
               {/* Header */}
               <div className="flex items-center justify-between mb-0.5">
                 <div className="flex items-center gap-1.5">
-                  <MessageCircle size={12} style={{ color: '#8b5cf6' }} />
+                  <MessageCircle size={12} style={{ color: '#16A34A' }} />
                   <span
                     className="text-[13px] font-semibold truncate"
                     style={{ color: '#0f172a', maxWidth: '180px', display: 'block' }}
@@ -124,16 +123,7 @@ const ToastNotification: React.FC<ToastNotificationProps> = ({
                     e.stopPropagation();
                     onDismiss();
                   }}
-                  className="p-0.5 rounded-full transition-colors"
-                  style={{ color: '#94a3b8' }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.color = '#64748b';
-                    e.currentTarget.style.background = 'rgba(0,0,0,0.05)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.color = '#94a3b8';
-                    e.currentTarget.style.background = 'transparent';
-                  }}
+                  className="p-0.5 rounded-full transition-colors text-slate-400 hover:text-slate-600 hover:bg-slate-100"
                 >
                   <X size={14} />
                 </button>
@@ -168,9 +158,9 @@ const ToastNotification: React.FC<ToastNotificationProps> = ({
               left: 0,
               right: 0,
               height: '3px',
-              background: 'linear-gradient(90deg, #8b5cf6, #c084fc)',
+              background: '#16A34A',
               transformOrigin: 'left',
-              borderRadius: '0 0 16px 16px',
+              borderRadius: '0 0 12px 12px',
             }}
           />
         </div>

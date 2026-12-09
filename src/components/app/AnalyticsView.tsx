@@ -1,63 +1,37 @@
 'use client';
 
 // src/components/app/AnalyticsView.tsx
-// Premium analytics dashboard with Recharts — Delivery gauge, Read rate bars, Engagement funnel,
-// Campaign data table, and engagement metric cards. Light WhatsApp-green theme.
+// Workspace Messaging Analytics backed by live workspace message & contact records.
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useWorkspace } from '@/components/workspace/WorkspaceProvider';
-import { motion } from 'framer-motion';
 import {
-  BarChart3, TrendingUp, Filter, Calendar, ChevronDown, RefreshCw,
-  ArrowUpRight, ArrowDownRight, Eye, MousePointerClick, DollarSign
+  Send, Eye, RefreshCw, ArrowDownLeft, Download, Inbox
 } from 'lucide-react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 
-// ─── Demo Data ───
-const CAMPAIGNS = [
-  { name: 'Campaign Rate', deliveryRate: '98,350', readRate: '65%', engagement: '22.5%' },
-  { name: 'Spring Sale', deliveryRate: '98,350', readRate: '66%', engagement: '22.5%' },
-  { name: 'Atphonostio', deliveryRate: '98,350', readRate: '35%', engagement: '22.5%' },
-  { name: 'Festival Offer', deliveryRate: '76,200', readRate: '72%', engagement: '31.2%' },
-  { name: 'Welcome Flow', deliveryRate: '45,100', readRate: '81%', engagement: '28.7%' },
-];
-
-const READ_RATE_DATA = [
-  { month: 'Jan', readRate: 72, benchmark: 55 },
-  { month: 'Feb', readRate: 85, benchmark: 58 },
-  { month: 'Mar', readRate: 90, benchmark: 60 },
-  { month: 'Apr', readRate: 65, benchmark: 57 },
-  { month: 'May', readRate: 78, benchmark: 62 },
-];
-
-const FUNNEL_DATA = [
-  { name: 'Sent', value: 100, percent: '68.2%', drop: '35.5%' },
-  { name: 'Delivered', value: 82, percent: '18.3%', drop: '20.3%' },
-  { name: 'Read', value: 58, percent: '13.1%', drop: '13.0%' },
-  { name: 'Engaged', value: 35, percent: '22%', drop: '4.0%' },
-];
-
-const ENGAGEMENT_METRICS = [
-  { label: 'Read rate', value: '206.97', icon: Eye, trend: '+12.3%', up: true },
-  { label: 'Engagement rate', value: '205.95', icon: MousePointerClick, trend: '+8.1%', up: true },
-  { label: 'Revenue impact', value: '27.00', icon: DollarSign, trend: '-2.4%', up: false },
-];
-
-const FUNNEL_COLORS = ['#25D366', '#3DDC84', '#7AE8A5', '#B0F0C8'];
+interface WorkspaceMessage {
+  id: string;
+  direction?: string;
+  status?: string;
+  timestamp?: string;
+  content?: string;
+  senderId?: string;
+  recipientId?: string;
+}
 
 // ─── Gauge Chart (Custom SVG) ───
 function GaugeChart({ value }: { value: number }) {
+  const clamped = Math.max(0, Math.min(100, value));
   const radius = 80;
   const strokeWidth = 14;
   const center = 100;
-  // Semi-circle: 180 to 360 degrees
   const startAngle = 180;
   const endAngle = 360;
   const totalAngle = endAngle - startAngle;
-  const valueAngle = startAngle + (value / 100) * totalAngle;
+  const valueAngle = startAngle + (clamped / 100) * totalAngle;
 
   const polarToCartesian = (angle: number) => {
     const rad = (angle * Math.PI) / 180;
@@ -74,9 +48,7 @@ function GaugeChart({ value }: { value: number }) {
     return `M ${s.x} ${s.y} A ${radius} ${radius} 0 ${largeArcFlag} 1 ${e.x} ${e.y}`;
   };
 
-  // Needle position
-  const needleAngle = startAngle + (value / 100) * totalAngle;
-  const needleEnd = polarToCartesian(needleAngle);
+  const needleAngle = startAngle + (clamped / 100) * totalAngle;
   const needleLength = radius - 20;
   const needleRad = (needleAngle * Math.PI) / 180;
   const needleTip = {
@@ -86,86 +58,36 @@ function GaugeChart({ value }: { value: number }) {
 
   return (
     <svg viewBox="0 0 200 130" className="w-full max-w-[220px] mx-auto">
-      {/* Background track */}
       <path
         d={describeArc(startAngle, endAngle)}
         fill="none"
-        stroke="#E5E7EB"
+        stroke="#E2E8F0"
         strokeWidth={strokeWidth}
         strokeLinecap="round"
       />
-      {/* Value arc */}
-      <path
-        d={describeArc(startAngle, Math.min(valueAngle, endAngle - 0.5))}
-        fill="none"
-        stroke="url(#gaugeGradient)"
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        className="transition-all duration-1000"
-      />
-      {/* Gradient */}
-      <defs>
-        <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#ef4444" />
-          <stop offset="30%" stopColor="#f59e0b" />
-          <stop offset="60%" stopColor="#25D366" />
-          <stop offset="100%" stopColor="#128C7E" />
-        </linearGradient>
-      </defs>
-      {/* Needle */}
+      {clamped > 0 && (
+        <path
+          d={describeArc(startAngle, Math.min(valueAngle, endAngle - 0.5))}
+          fill="none"
+          stroke="#16A34A"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          className="transition-all duration-700"
+        />
+      )}
       <line
         x1={center}
         y1={center}
         x2={needleTip.x}
         y2={needleTip.y}
-        stroke="#1f2937"
+        stroke="#0F172A"
         strokeWidth="2.5"
         strokeLinecap="round"
       />
-      <circle cx={center} cy={center} r="5" fill="#1f2937" />
-      {/* Labels */}
-      <text x="25" y="115" className="text-[11px] fill-gray-400" textAnchor="middle">0</text>
-      <text x="100" y="30" className="text-[10px] fill-gray-400" textAnchor="middle"></text>
-      <text x="175" y="115" className="text-[11px] fill-gray-400" textAnchor="middle">100%</text>
+      <circle cx={center} cy={center} r="5" fill="#0F172A" />
+      <text x="25" y="115" className="text-[11px] fill-slate-400" textAnchor="middle">0%</text>
+      <text x="175" y="115" className="text-[11px] fill-slate-400" textAnchor="middle">100%</text>
     </svg>
-  );
-}
-
-// ─── Custom Funnel (CSS) ───
-function FunnelChart({ data }: { data: typeof FUNNEL_DATA }) {
-  const maxVal = data[0].value;
-  return (
-    <div className="flex flex-col gap-2">
-      {data.map((step, i) => {
-        const widthPercent = Math.max(30, (step.value / maxVal) * 100);
-        return (
-          <div key={step.name} className="flex items-center gap-3 group">
-            <div className="flex-1 flex justify-center">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${widthPercent}%` }}
-                transition={{ duration: 0.8, delay: i * 0.15 }}
-                className="h-10 rounded-lg flex items-center justify-center text-white text-[13px] font-bold relative overflow-hidden"
-                style={{ background: FUNNEL_COLORS[i] }}
-              >
-                <span className="relative z-10">{step.percent}</span>
-              </motion.div>
-            </div>
-            <div className="w-16 text-right shrink-0">
-              <span className="text-[12px] font-semibold text-gray-500">{step.drop}</span>
-            </div>
-          </div>
-        );
-      })}
-      <div className="flex items-center gap-3 mt-1 px-2">
-        {data.map((step, i) => (
-          <div key={step.name} className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-sm" style={{ background: FUNNEL_COLORS[i] }} />
-            <span className="text-[10px] text-gray-500 font-medium">{step.name}</span>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -173,12 +95,12 @@ function FunnelChart({ data }: { data: typeof FUNNEL_DATA }) {
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-white rounded-xl shadow-lg border border-gray-100 px-4 py-3">
-        <p className="text-[12px] font-bold text-gray-900 mb-1">{label}</p>
+      <div className="bg-white rounded-xl shadow-md border border-slate-200 px-3.5 py-2.5">
+        <p className="text-xs font-semibold text-slate-900 mb-1">{label}</p>
         {payload.map((p: any, i: number) => (
-          <p key={i} className="text-[12px] text-gray-600">
+          <p key={i} className="text-xs text-slate-600">
             <span className="inline-block w-2 h-2 rounded-sm mr-1.5" style={{ background: p.color }} />
-            {p.name}: <span className="font-bold text-gray-900">{p.value}%</span>
+            {p.name}: <span className="font-semibold text-slate-900 tabular-nums">{p.value}</span>
           </p>
         ))}
       </div>
@@ -187,224 +109,360 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   return null;
 };
 
-// ─── Main Component ───
 export default function AnalyticsView() {
-  const { activeWorkspace } = useWorkspace();
+  const { activeWorkspace, activeContacts } = useWorkspace();
   const [mounted, setMounted] = useState(false);
-  const [selectedCampaign, setSelectedCampaign] = useState('All campaigns');
+  const [rangeDays, setRangeDays] = useState<'7' | '30' | 'all'>('30');
+  const [messages, setMessages] = useState<WorkspaceMessage[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => { setMounted(true); }, []);
 
-  if (!activeWorkspace) return null;
-
-  const fadeIn = {
-    initial: { opacity: 0, y: 16 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.5 },
+  const fetchMetrics = async () => {
+    if (!activeWorkspace) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/messages?workspaceId=${activeWorkspace.id}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.messages)) {
+        setMessages(data.messages);
+      } else {
+        setMessages([]);
+      }
+    } catch {
+      setMessages([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
+  useEffect(() => {
+    fetchMetrics();
+  }, [activeWorkspace?.id]);
+
+  const filteredMessages = useMemo(() => {
+    if (rangeDays === 'all') return messages;
+    const cutoff = Date.now() - Number(rangeDays) * 86400000;
+    return messages.filter(m => !m.timestamp || new Date(m.timestamp).getTime() >= cutoff);
+  }, [messages, rangeDays]);
+
+  const metrics = useMemo(() => {
+    const outbound = filteredMessages.filter(m => (m.direction || '').toUpperCase() === 'OUTBOUND');
+    const inbound = filteredMessages.filter(m => (m.direction || '').toUpperCase() === 'INBOUND');
+
+    const sentTotal = outbound.length;
+    const deliveredTotal = outbound.filter(m => {
+      const st = (m.status || '').toUpperCase();
+      return st === 'DELIVERED' || st === 'READ';
+    }).length;
+    const readTotal = outbound.filter(m => (m.status || '').toUpperCase() === 'READ').length;
+    const failedTotal = outbound.filter(m => (m.status || '').toUpperCase() === 'FAILED').length;
+
+    const deliveryRate = sentTotal > 0 ? Math.round((deliveredTotal / sentTotal) * 100) : 0;
+    const readRate = deliveredTotal > 0 ? Math.round((readTotal / deliveredTotal) * 100) : 0;
+
+    // Contact Engagement Rate = unique outbound contacts who replied / unique outbound contacts
+    const outboundContacts = new Set(
+      outbound.map(m => String(m.recipientId || '').replace(/\D/g, '').slice(-10)).filter(Boolean)
+    );
+    const inboundContacts = new Set(
+      inbound.map(m => String(m.senderId || '').replace(/\D/g, '').slice(-10)).filter(Boolean)
+    );
+    const repliedContacts = Array.from(outboundContacts).filter(p => inboundContacts.has(p)).length;
+    const engagementRate = outboundContacts.size > 0
+      ? Math.round((repliedContacts / outboundContacts.size) * 100)
+      : 0;
+
+    return {
+      sentTotal,
+      deliveredTotal,
+      readTotal,
+      failedTotal,
+      inboundTotal: inbound.length,
+      repliedContacts,
+      outboundContactCount: outboundContacts.size,
+      deliveryRate,
+      readRate,
+      engagementRate,
+    };
+  }, [filteredMessages]);
+
+  const dailyBarData = useMemo(() => {
+    const numDays = rangeDays === '7' ? 7 : 10;
+    const now = new Date();
+    const rows = [];
+    for (let i = numDays - 1; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400000);
+      const iso = d.toISOString().slice(0, 10);
+      const dayLabel = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      const dayMsgs = filteredMessages.filter(m => String(m.timestamp || '').startsWith(iso));
+      const outbound = dayMsgs.filter(m => (m.direction || '').toUpperCase() === 'OUTBOUND').length;
+      const inbound = dayMsgs.filter(m => (m.direction || '').toUpperCase() === 'INBOUND').length;
+      rows.push({ day: dayLabel, outbound, inbound });
+    }
+    return rows;
+  }, [filteredMessages, rangeDays]);
+
+  const funnelSteps = [
+    { name: 'Outbound Sent', count: metrics.sentTotal, percent: metrics.sentTotal > 0 ? 100 : 0, color: '#16A34A' },
+    { name: 'Delivered', count: metrics.deliveredTotal, percent: metrics.deliveryRate, color: '#22C55E' },
+    { name: 'Read (of Delivered)', count: metrics.readTotal, percent: metrics.readRate, color: '#4ADE80' },
+    { name: 'Engaged Contacts', count: metrics.repliedContacts, percent: metrics.engagementRate, color: '#0284C7' },
+  ];
+
+  const statusBreakdown = [
+    { status: 'Sent / Queued', count: Math.max(0, metrics.sentTotal - metrics.deliveredTotal - metrics.failedTotal) },
+    { status: 'Delivered', count: Math.max(0, metrics.deliveredTotal - metrics.readTotal) },
+    { status: 'Read', count: metrics.readTotal },
+    { status: 'Failed', count: metrics.failedTotal },
+    { status: 'Inbound Received', count: metrics.inboundTotal },
+  ];
+
+  const handleExportFilteredCsv = () => {
+    if (!activeWorkspace) return;
+    const headers = ['Message ID', 'Workspace ID', 'Direction', 'Status', 'Sender', 'Recipient', 'Timestamp', 'Content'];
+    const escape = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = filteredMessages.map(m => [
+      m.id,
+      activeWorkspace.id,
+      m.direction || '',
+      m.status || '',
+      m.senderId || '',
+      m.recipientId || '',
+      m.timestamp || '',
+      m.content || '',
+    ].map(escape).join(','));
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeWorkspace.id}-analytics-${rangeDays}d-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (!activeWorkspace) return null;
+
+  const isEmpty = !loading && filteredMessages.length === 0;
+
   return (
-    <div className="flex-1 overflow-y-auto bg-[#F8FAFC] p-6 lg:p-8" style={{ fontFamily: "'DM Sans', 'Inter', sans-serif" }}>
-      <div className="max-w-[1400px] mx-auto">
+    <div className="flex-1 overflow-y-auto bg-[#F8FAFC] p-6 lg:p-8 font-sans">
+      <div className="max-w-[1400px] mx-auto space-y-6">
 
         {/* ─── Header ─── */}
-        <motion.div {...fadeIn} className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-7 gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Live Dashboard</h1>
-            <p className="text-sm text-gray-500 mt-0.5">Real-time campaign analytics for <span className="font-semibold text-[#25D366]">{activeWorkspace.name}</span></p>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Workspace Analytics</h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Live messaging metrics for <span className="font-semibold text-[#16A34A]">{activeWorkspace.name}</span>
+            </p>
           </div>
-          <div className="flex items-center gap-3">
-            {/* Campaign Filter */}
-            <div className="relative">
-              <select
-                value={selectedCampaign}
-                onChange={(e) => setSelectedCampaign(e.target.value)}
-                className="appearance-none bg-white border border-gray-200 rounded-xl px-4 py-2.5 pr-9 text-[13px] font-medium text-gray-700 focus:outline-none focus:border-[#25D366] focus:ring-2 focus:ring-[#25D366]/10 cursor-pointer"
-              >
-                <option>All campaigns</option>
-                {CAMPAIGNS.map(c => <option key={c.name}>{c.name}</option>)}
-              </select>
-              <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1">
+              {([
+                { id: '7', label: '7 Days' },
+                { id: '30', label: '30 Days' },
+                { id: 'all', label: 'All Time' },
+              ] as const).map(opt => (
+                <button
+                  key={opt.id}
+                  onClick={() => setRangeDays(opt.id)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    rangeDays === opt.id
+                      ? 'bg-[#16A34A] text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
-            {/* Date */}
-            <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-[13px] font-medium text-gray-700">
-              <Calendar size={14} className="text-gray-400" />
-              <span>All time</span>
-            </div>
+            <button
+              onClick={handleExportFilteredCsv}
+              className="flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
+            >
+              <Download size={13} />
+              <span>Export CSV</span>
+            </button>
+            <button
+              onClick={fetchMetrics}
+              disabled={loading}
+              className="flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
+            >
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
           </div>
-        </motion.div>
+        </div>
+
+        {/* Empty State Banner when no messages exist in selected timeframe */}
+        {isEmpty && (
+          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3">
+              <Inbox size={20} />
+            </div>
+            <h3 className="text-sm font-bold text-slate-900">No messages recorded in this timeframe</h3>
+            <p className="text-xs text-slate-500 mt-1">
+              Switch to &ldquo;All Time&rdquo; or send/receive messages in {activeWorkspace.name} to populate live analytics.
+            </p>
+          </div>
+        )}
 
         {/* ─── Top Row: 3 Metric Cards ─── */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 
           {/* A. Delivery Rate Gauge */}
-          <motion.div
-            {...fadeIn}
-            transition={{ delay: 0.1 }}
-            className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <h3 className="text-[15px] font-bold text-gray-900 mb-4">Delivery rate</h3>
-            {mounted && <GaugeChart value={98} />}
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs">
+            <h3 className="text-sm font-bold text-slate-900 mb-4">Delivery Rate</h3>
+            {mounted && <GaugeChart value={metrics.deliveryRate} />}
             <div className="text-center mt-2">
-              <span className="text-3xl font-extrabold text-gray-900">98%</span>
-              <p className="text-[13px] text-gray-500 font-medium mt-1">Delivery Rate</p>
+              <span className="text-3xl font-bold text-slate-900 tabular-nums">{metrics.deliveryRate}%</span>
+              <p className="text-xs text-slate-500 font-medium mt-1">
+                {metrics.deliveredTotal} of {metrics.sentTotal} outbound messages delivered
+              </p>
             </div>
-          </motion.div>
+          </div>
 
-          {/* B. Read Rate Bar Chart */}
-          <motion.div
-            {...fadeIn}
-            transition={{ delay: 0.2 }}
-            className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <h3 className="text-[15px] font-bold text-gray-900 mb-4">Read rate</h3>
-            {mounted && (
+          {/* B. Daily Outbound vs Inbound Bar Chart */}
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs">
+            <h3 className="text-sm font-bold text-slate-900 mb-4">Daily Message Volume</h3>
+            {isEmpty ? (
+              <div className="h-[180px] flex items-center justify-center text-xs text-slate-400">
+                No message volume in selected window
+              </div>
+            ) : mounted && (
               <ResponsiveContainer width="100%" height={180}>
-                <BarChart data={READ_RATE_DATA} barGap={4}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                  <XAxis
-                    dataKey="month"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#94a3b8', fontSize: 12, fontWeight: 500 }}
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#94a3b8', fontSize: 11 }}
-                    domain={[0, 100]}
-                  />
+                <BarChart data={dailyBarData} barGap={4}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
+                  <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#64748B', fontSize: 11 }} />
+                  <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fill: '#64748B', fontSize: 11 }} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="readRate" name="Read Rate" fill="#25D366" radius={[6, 6, 0, 0]} barSize={24} />
-                  <Bar dataKey="benchmark" name="Benchmark" fill="#D1FAE5" radius={[6, 6, 0, 0]} barSize={24} />
+                  <Bar dataKey="outbound" name="Outbound" fill="#16A34A" radius={[4, 4, 0, 0]} barSize={16} />
+                  <Bar dataKey="inbound" name="Inbound" fill="#0284C7" radius={[4, 4, 0, 0]} barSize={16} />
                 </BarChart>
               </ResponsiveContainer>
             )}
             <div className="flex items-center gap-4 mt-2 justify-center">
-              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-500">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#25D366]" /> Read Rate
+              <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#16A34A]" /> Outbound
               </span>
-              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-500">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#D1FAE5]" /> Benchmark
+              <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#0284C7]" /> Inbound
               </span>
             </div>
-          </motion.div>
+          </div>
 
           {/* C. Engagement Funnel */}
-          <motion.div
-            {...fadeIn}
-            transition={{ delay: 0.3 }}
-            className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <h3 className="text-[15px] font-bold text-gray-900 mb-4">Engagement funnel</h3>
-            {mounted && <FunnelChart data={FUNNEL_DATA} />}
-          </motion.div>
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs flex flex-col justify-between">
+            <h3 className="text-sm font-bold text-slate-900 mb-4">Delivery &amp; Engagement Funnel</h3>
+            <div className="space-y-3.5">
+              {funnelSteps.map((step) => (
+                <div key={step.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-700">{step.name}</span>
+                    <span className="font-mono text-slate-900 tabular-nums">
+                      {step.count} ({step.percent}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${step.percent}%`, backgroundColor: step.color }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+              <span>Workspace contacts</span>
+              <span className="font-mono font-semibold text-slate-900 tabular-nums">{activeContacts.length}</span>
+            </div>
+          </div>
         </div>
 
-        {/* ─── Bottom Row: Table + Engagement Metrics ─── */}
+        {/* ─── Bottom Row: Status Breakdown + Key Totals ─── */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
 
-          {/* Campaign Data Table (3 cols) */}
-          <motion.div
-            {...fadeIn}
-            transition={{ delay: 0.4 }}
-            className="lg:col-span-3 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
-          >
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h3 className="text-[15px] font-bold text-gray-900">Campaign Data</h3>
+          {/* Message Status Table (3 cols) */}
+          <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">Message Status Breakdown</h3>
+              <span className="text-xs text-slate-500 font-mono tabular-nums">{filteredMessages.length} total messages</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-gray-100">
-                    <th className="text-left px-6 py-3 text-[12px] font-bold text-gray-500 uppercase tracking-wider">Name</th>
-                    <th className="text-left px-6 py-3 text-[12px] font-bold text-gray-500 uppercase tracking-wider">Delivery Rate</th>
-                    <th className="text-left px-6 py-3 text-[12px] font-bold text-gray-500 uppercase tracking-wider">Read Rate</th>
-                    <th className="text-left px-6 py-3 text-[12px] font-bold text-gray-500 uppercase tracking-wider">Engagement</th>
+                  <tr className="border-b border-slate-100 bg-slate-50/70">
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Count</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Share</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {CAMPAIGNS.map((campaign, i) => (
-                    <tr
-                      key={i}
-                      className="border-b border-gray-50 last:border-0 hover:bg-[#25D366]/[0.02] transition-colors cursor-pointer group"
-                    >
-                      <td className="px-6 py-4">
-                        <span className="text-[14px] font-semibold text-gray-900 group-hover:text-[#25D366] transition-colors">
-                          {campaign.name}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-[14px] text-gray-700 font-medium">{campaign.deliveryRate}</td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-16 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-[#25D366] transition-all duration-700"
-                              style={{ width: campaign.readRate }}
-                            />
-                          </div>
-                          <span className="text-[13px] font-semibold text-gray-700">{campaign.readRate}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-[13px] font-bold text-[#25D366] bg-[#25D366]/[0.06] px-2.5 py-1 rounded-lg">
-                          {campaign.engagement}
-                        </span>
+                  {isEmpty ? (
+                    <tr>
+                      <td colSpan={3} className="px-6 py-8 text-center text-xs text-slate-400">
+                        No status records in selected timeframe
                       </td>
                     </tr>
-                  ))}
+                  ) : statusBreakdown.map((row) => {
+                    const share = filteredMessages.length > 0 ? Math.round((row.count / filteredMessages.length) * 100) : 0;
+                    return (
+                      <tr key={row.status} className="border-b border-slate-50 last:border-0">
+                        <td className="px-6 py-3.5 text-sm font-semibold text-slate-900">{row.status}</td>
+                        <td className="px-6 py-3.5 text-sm font-mono text-slate-700 tabular-nums">{row.count}</td>
+                        <td className="px-6 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <div className="w-20 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                              <div className="h-full rounded-full bg-[#16A34A]" style={{ width: `${share}%` }} />
+                            </div>
+                            <span className="text-xs font-mono text-slate-600 tabular-nums">{share}%</span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-          </motion.div>
+          </div>
 
-          {/* Engagement Metrics (2 cols) */}
-          <motion.div
-            {...fadeIn}
-            transition={{ delay: 0.5 }}
-            className="lg:col-span-2 space-y-4"
-          >
-            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-              <h3 className="text-[15px] font-bold text-gray-900 mb-4">Engagement Rate</h3>
-              <div className="space-y-4">
-                {ENGAGEMENT_METRICS.map((metric, i) => {
-                  const Icon = metric.icon;
-                  return (
-                    <div
-                      key={i}
-                      className="flex items-center gap-4 p-4 rounded-xl bg-gray-50/80 border border-gray-100 hover:border-[#25D366]/20 hover:bg-[#25D366]/[0.02] transition-all cursor-default group"
-                    >
-                      <div className="w-11 h-11 rounded-xl bg-[#25D366]/[0.08] flex items-center justify-center shrink-0 group-hover:bg-[#25D366]/[0.12] transition-colors">
-                        <Icon size={20} className="text-[#25D366]" />
+          {/* Summary Cards (2 cols) */}
+          <div className="lg:col-span-2 space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
+              <h3 className="text-sm font-bold text-slate-900">Channel Totals</h3>
+              {[
+                { label: 'Outbound Messages', value: metrics.sentTotal, icon: Send },
+                { label: 'Inbound Replies', value: metrics.inboundTotal, icon: ArrowDownLeft },
+                { label: 'Read Confirmations', value: metrics.readTotal, icon: Eye },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.label} className="flex items-center justify-between p-3.5 rounded-lg bg-slate-50 border border-slate-200/70">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#16A34A]">
+                        <Icon size={16} />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-semibold text-gray-500 uppercase tracking-wider">{metric.label}</p>
-                        <p className="text-xl font-bold text-gray-900 mt-0.5">{metric.value}</p>
-                      </div>
-                      <div className={`flex items-center gap-1 text-[12px] font-bold px-2.5 py-1 rounded-lg shrink-0
-                        ${metric.up ? 'text-emerald-600 bg-emerald-50' : 'text-red-500 bg-red-50'}
-                      `}>
-                        {metric.up ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-                        {metric.trend}
-                      </div>
+                      <span className="text-xs font-semibold text-slate-600">{item.label}</span>
                     </div>
-                  );
-                })}
-              </div>
+                    <span className="text-lg font-bold text-slate-900 font-mono tabular-nums">{item.value}</span>
+                  </div>
+                );
+              })}
             </div>
 
-            {/* Quick Stats */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="bg-white rounded-xl border border-gray-200 p-4 text-center shadow-sm hover:shadow-md transition-shadow">
-                <p className="text-2xl font-extrabold text-[#25D366]">4.2K</p>
-                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mt-1">Total Sent</p>
+              <div className="bg-white rounded-xl border border-slate-200 p-4 text-center shadow-2xs">
+                <p className="text-2xl font-bold text-[#16A34A] tabular-nums">{metrics.readRate}%</p>
+                <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mt-1">Read Rate (of Del.)</p>
               </div>
-              <div className="bg-white rounded-xl border border-gray-200 p-4 text-center shadow-sm hover:shadow-md transition-shadow">
-                <p className="text-2xl font-extrabold text-gray-900">89%</p>
-                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mt-1">Avg Open</p>
+              <div className="bg-white rounded-xl border border-slate-200 p-4 text-center shadow-2xs">
+                <p className="text-2xl font-bold text-slate-900 tabular-nums">{metrics.engagementRate}%</p>
+                <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mt-1">Contact Reply Rate</p>
               </div>
             </div>
-          </motion.div>
+          </div>
 
         </div>
 

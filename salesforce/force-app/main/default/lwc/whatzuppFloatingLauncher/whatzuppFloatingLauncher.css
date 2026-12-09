@@ -6,22 +6,34 @@
 }
 
 .floating-btn {
-    background-color: #25D366;
+    background-color: #151B4C;
     color: white;
     font-weight: bold;
     border: none;
     border-radius: 50px;
-    padding: 12px 24px;
+    padding: 10px 20px;
     font-size: 14px;
-    box-shadow: 0 4px 14px rgba(37, 211, 102, 0.4);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 14px rgba(21, 27, 76, 0.35);
     cursor: pointer;
     transition: all 0.2s ease-in-out;
 }
 
+.launcher-logo {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background-color: #ffffff;
+    padding: 2px;
+    object-fit: contain;
+}
+
 .floating-btn:hover {
-    background-color: #128C7E;
+    background-color: #00A878;
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(18, 140, 126, 0.5);
+    box-shadow: 0 6px 20px rgba(0, 168, 120, 0.45);
 }
 
 .floating-btn:active {

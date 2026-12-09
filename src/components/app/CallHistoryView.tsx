@@ -9,6 +9,7 @@ export default function CallHistoryView() {
   const { activeWorkspace } = useWorkspace();
   const [activities, setActivities] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -34,6 +35,17 @@ export default function CallHistoryView() {
 
   const voiceCount = activities.filter(a => a.Activity_Source__c === 'WHATSAPP_VOICE_CALL').length;
   const videoCount = activities.filter(a => a.Activity_Source__c === 'WHATSAPP_VIDEO_CALL').length;
+  const uniqueContactsCount = new Set(activities.map(a => a.Contact_Phone__c || a.Contact_Name__c).filter(Boolean)).size;
+  const filteredActivities = activities.filter(a => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (a.Contact_Name__c || '').toLowerCase().includes(q) ||
+      (a.Contact_Phone__c || '').toLowerCase().includes(q) ||
+      (a.Agent_Name__c || '').toLowerCase().includes(q) ||
+      (a.Status__c || '').toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="flex flex-col h-full bg-slate-50 font-sans overflow-hidden">
@@ -70,23 +82,29 @@ export default function CallHistoryView() {
           </motion.div>
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col">
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4"><Users size={18} /></div>
-            <p className="text-sm font-bold text-slate-500 mb-1">Most Contacted Leads</p>
-            <p className="text-3xl font-black text-slate-900">4</p>
+            <p className="text-sm font-bold text-slate-500 mb-1">Unique Contacts Reached</p>
+            <p className="text-3xl font-bold text-slate-900 tabular-nums">{uniqueContactsCount}</p>
           </motion.div>
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col">
             <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4"><TrendingUp size={18} /></div>
-            <p className="text-sm font-bold text-slate-500 mb-1">Call Activities (Today)</p>
-            <p className="text-3xl font-black text-slate-900">{activities.length}</p>
+            <p className="text-sm font-bold text-slate-500 mb-1">Total Logged Calls</p>
+            <p className="text-3xl font-bold text-slate-900 tabular-nums">{activities.length}</p>
           </motion.div>
         </div>
 
         {/* DATA TABLE */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col flex-1 overflow-hidden min-h-[400px]">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-            <h2 className="text-lg font-black text-slate-800">Recent Activity</h2>
+            <h2 className="text-lg font-bold text-slate-800">Recent Activity</h2>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-              <input type="text" placeholder="Search activities..." className="pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium w-64 focus:outline-none focus:border-emerald-500 transition-colors shadow-sm" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search activities..."
+                className="pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium w-64 focus:outline-none focus:border-emerald-500 transition-colors shadow-sm"
+              />
             </div>
           </div>
           
@@ -94,11 +112,11 @@ export default function CallHistoryView() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200">
-                  <th className="py-4 px-6 text-[11px] font-black uppercase tracking-wider text-slate-400 bg-slate-50/80 sticky top-0 z-10">Contact</th>
-                  <th className="py-4 px-6 text-[11px] font-black uppercase tracking-wider text-slate-400 bg-slate-50/80 sticky top-0 z-10">Type</th>
-                  <th className="py-4 px-6 text-[11px] font-black uppercase tracking-wider text-slate-400 bg-slate-50/80 sticky top-0 z-10">Agent</th>
-                  <th className="py-4 px-6 text-[11px] font-black uppercase tracking-wider text-slate-400 bg-slate-50/80 sticky top-0 z-10">Status</th>
-                  <th className="py-4 px-6 text-[11px] font-black uppercase tracking-wider text-slate-400 bg-slate-50/80 sticky top-0 z-10">Date & Time</th>
+                  <th className="py-4 px-6 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80 sticky top-0 z-10">Contact</th>
+                  <th className="py-4 px-6 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80 sticky top-0 z-10">Type</th>
+                  <th className="py-4 px-6 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80 sticky top-0 z-10">Agent</th>
+                  <th className="py-4 px-6 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80 sticky top-0 z-10">Status</th>
+                  <th className="py-4 px-6 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80 sticky top-0 z-10">Date & Time</th>
                 </tr>
               </thead>
               <tbody>
@@ -109,14 +127,14 @@ export default function CallHistoryView() {
                       <p className="font-semibold text-sm">Loading activity log...</p>
                     </td>
                   </tr>
-                ) : activities.length === 0 ? (
+                ) : filteredActivities.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-slate-400 font-semibold">
-                      No call activities found for this workspace.
+                      {searchQuery ? 'No matching call activities found.' : 'No call activities found for this workspace.'}
                     </td>
                   </tr>
                 ) : (
-                  activities.map((act) => {
+                  filteredActivities.map((act) => {
                     const isVoice = act.Activity_Source__c === 'WHATSAPP_VOICE_CALL';
                     return (
                       <tr key={act.Id} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
